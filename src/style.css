@@ -51,6 +51,7 @@ button { color:inherit; border:0; background:none; cursor:pointer; padding:0; fo
 #primary::after { content:'Enter ↵'; font: 600 .63em 'Segoe UI',sans-serif; color:#3e5356; text-transform:none; letter-spacing:.035em; }
 #primary:is(:hover,:focus-visible) { background:#ffae71; }
 #hints { margin-top: 2.25em; color: #d5e0de; gap: 1.68em; font-size:.82em; }
+#panel[data-phase="finished"] #hints { margin-top:1.55em; }
 #sound:hover { color: #ffb885; }
 #result { margin-bottom:2em; line-height:1.6; }
 #total { display:block; font:italic 700 3.8em/1.16 Exo,sans-serif; color:#fff9eb; }

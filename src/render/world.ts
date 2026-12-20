@@ -65,7 +65,10 @@ export class World {
 
   resize() {
     const w = Math.max(1,window.innerWidth), h = Math.max(1,window.innerHeight)
-    const density = Math.min(window.devicePixelRatio || 1, 1.65, 2304/w, 1440/h)
+    // Keep 2560×1440 at native resolution on desktop. For larger surfaces
+    // cap total samples as well as either dimension, preserving aspect ratio.
+    const density = Math.min(window.devicePixelRatio || 1, 2, 3072/w, 1728/h,
+      Math.sqrt(4_145_000/(w*h))) * (this.quality<.55 ? .84 : 1)
     const width = Math.max(1,Math.round(w*density))
     this.height = Math.max(1,Math.round(h*density))
     this.renderer.setSize(width,this.height,false)

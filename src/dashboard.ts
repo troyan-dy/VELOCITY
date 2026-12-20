@@ -53,6 +53,9 @@ export function screens(f: Flight) {
   flash.style.opacity = '0'
   $('#result').hidden = f.phase !== 'finished'
   $('#controls').hidden = f.phase === 'finished'
+  $('#escapeHint').hidden = f.phase==='finished'
+  $('#escapeHint span').textContent = f.phase==='paused' ? 'В гонку' : 'Пауза'
+  $('#restartHint').hidden = f.phase==='finished'
   if (f.phase === 'ready') {
     $('#primary').textContent = 'Старт'
     $('#heading').textContent = 'VELOCITY'
@@ -63,7 +66,8 @@ export function screens(f: Flight) {
     $('#primary').textContent = 'Заново'
     $('#heading').textContent = 'Финиш'
     $('#total').textContent = formatTime(f.total)
-    $('#split').textContent = formatTime(f.time) + ' в пути   ·   Штраф +' + f.misses*penalty + ' с'
+    $('#split').textContent = formatTime(f.time) + ' в пути   ·   ' +
+      (f.misses ? 'Штраф +' + f.misses*penalty + ' с' : 'Без штрафов')
     $('#performance').textContent = 'Ворота '+(f.next-f.misses)+' из '+gates.length+
       '   ·   По центру '+f.centered+'   ·   Удары '+f.hits
     const record = f.total < best

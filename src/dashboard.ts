@@ -106,7 +106,7 @@ export function dashboard(f: Flight) {
   flash.style.opacity = String(returning ? clamp(1.05-Math.abs(age-.19)*5.35) :
     clamp(1-age/.31) * (warning ? .63 : .43))
 
-  const relative = angle(bearing(dx,dz)-f.camYaw-f.rate*.041)
+  const relative = angle(bearing(dx,dz)-f.camYaw-f.camLead)
   const far = Math.abs(f.side)>94 || distance>306 || Math.abs(relative)>1.9
   $('#recover').hidden = !far || returning && age<.5
   const guide = Math.abs(relative)-Math.atan2(gate.radius,distance)

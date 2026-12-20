@@ -11,7 +11,7 @@ export interface Pose {
   yaw: number; bank: number; pitch: number; time: number
 }
 export interface AirframeState extends Pose {
-  camHeight: number; camYaw: number; camRoll: number
+  camHeight: number; camYaw: number; camRoll: number; camLead: number
   course: number; speed: number; rate: number; slip: number; travel: number
   boost: number; brake: number; rpm: number; left: number; right: number
 }
@@ -58,6 +58,8 @@ export class Skimmer {
   camYaw = 0
   camHeight = 3.54
   camRoll = 0
+  camLead = 0
+  private panVelocity = 0
   private steering = 0
   private held = 0
   private rollSpeed = 0
@@ -75,7 +77,7 @@ export class Skimmer {
     return {
       x:this.x, y:this.height, z:this.z, yaw:this.yaw, bank:this.bank, pitch:this.pitch, time:this.time,
       speed:this.speed, course:this.course, rate:this.rate, travel:this.travel, slip:this.slip,
-      camYaw:this.camYaw, camHeight:this.camHeight, camRoll:this.camRoll,
+      camYaw:this.camYaw, camHeight:this.camHeight, camRoll:this.camRoll, camLead:this.camLead,
       boost:this.boost, brake:this.brake, rpm:this.rpm, left:this.thrust(-1), right:this.thrust(1),
     }
   }
@@ -87,6 +89,7 @@ export class Skimmer {
     this.speed = speed
     this.steering = this.held = this.rollSpeed = this.rate = this.vertical = 0
     this.bank = this.camRoll = this.pitch = this.boost = this.brake = 0
+    this.camLead = this.panVelocity = 0
     this.rpm = .42
     this.power = .19
     this.height = 1.03
@@ -155,5 +158,10 @@ export class Skimmer {
     const look = this.course + this.slip*(.41+.016*this.boost)+this.rate*.065
     this.camYaw += angle(look-this.camYaw)*(1-Math.exp(-10*dt))
     this.camRoll = damp(this.camRoll,this.bank*.114,5.9,dt)
+    // Keep an inside view of the turn, but filter rapid changes of lock
+    // separately from the hull. The camera never steers the vehicle.
+    const pan = this.rate*.041
+    this.panVelocity += ((pan-this.camLead)*625 - 46*this.panVelocity)*dt
+    this.camLead += this.panVelocity*dt
   }
 }

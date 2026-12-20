@@ -221,6 +221,9 @@ try {
     s.misses>0 && Math.abs(s.total-s.time-s.misses*2)<.001 &&
     (await page.locator('#total').innerText())===formatTime(s.total),s)
   const firstRecord = formatTime(s.total)
+  await advance(28)
+  check('braking beyond the line leaves result fixed',(await state()).total===s.total)
+  await shot('results')
   await page.reload()
   await page.locator('#panel').waitFor()
   await page.locator('#primary').click()

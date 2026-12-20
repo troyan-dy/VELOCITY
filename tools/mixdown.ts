@@ -21,7 +21,8 @@ async function mixdown() {
   for(const input of controls) {
     for(let i=0;i<12;++i) {
       if(tick%2===0) sound.update(flight,false,tick/120)
-      flight.tick(input)
+      if(flight.coasting) flight.coast()
+      else flight.tick(input)
       tick++
     }
   }

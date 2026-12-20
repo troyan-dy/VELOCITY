@@ -169,3 +169,37 @@ test('a glancing strike sheds speed but retains position and deflects once', () 
   assert.ok(f.side< -22 && f.x< -36)
   assert.equal(contact(f.x,f.z,f.yaw),0)
 })
+
+test('camera lead stays smooth when the pilot reverses lock at speed', () => {
+  const f=fly(flight(),2)
+  let last=0, previous=0
+  for(let i=0;i<60;++i) {
+    fly(f,1/60,i<32?1:-1)
+    const delta=720*(f.camLead-last)
+    assert.ok(Math.abs(delta)<6)
+    assert.ok(Math.abs(delta-previous)<2.1)
+    last=f.camLead
+    previous=delta
+  }
+  assert.ok(f.rate< -1.1)
+})
+
+test('coast past the finish leaves the clock and the scored pose fixed', () => {
+  const f=flight()
+  while(f.phase==='flying'&&f.time<100) fly(f,.1,aim(f).axis,true)
+  const scored=f.pose,total=f.total
+  let speed=f.speed
+  while(f.coasting) {
+    f.coast()
+    const frame=f.sample(1)
+    assert.ok(frame.speed<=speed)
+    speed=frame.speed
+    assert.equal(contact(frame.x,frame.z,frame.yaw,frame.bank,frame.y),0)
+  }
+  assert.ok(speed<2)
+  assert.ok(f.sample(1).travel>scored.travel+40)
+  assert.deepEqual(f.pose,scored)
+  assert.equal(f.total,total)
+  f.start()
+  assert.equal(f.afterFlag,0)
+})

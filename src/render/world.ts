@@ -98,6 +98,7 @@ export class World {
     if (flight.phase==='ready') this.idleClock=idleTime
     const f = flight.sample(fraction)
     const start = 1-smooth(f.time/1.26)
+    const end = smooth(flight.afterFlag/2.57)
     const drift = Math.sin(this.idleClock*.38)
     this.materials.clock.value = f.time+Math.sin(this.idleClock*.287)*start*2.7
     if(flight.phase==='ready') {
@@ -114,7 +115,7 @@ export class World {
       nearest = last
     this.materials.archPose.value.set(nearest.x,nearest.z,Math.cos(nearest.yaw),Math.sin(nearest.yaw))
     this.materials.archRadius.value = nearest.radius
-    const a = f.camYaw+start*(.166+.048*drift)
+    const a = f.camYaw+start*(.166+.048*drift)+end*.215
     this.ship.position.set(f.x,f.y,f.z)
     this.ship.rotation.set(f.pitch,-f.yaw,-f.bank,'YXZ')
     const camera = this.camera
@@ -123,9 +124,9 @@ export class World {
     const lens = .5543 * Math.pow(2/aspect,.82)
     camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
     camera.updateProjectionMatrix()
-    const follow = 11.6 + f.boost*.24 - start*.822
-    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight-.305*start, f.z + Math.cos(a)*follow)
-    camera.rotation.set(-.042, -a-f.rate*.041+start*.315, -f.camRoll, 'YXZ')
+    const follow = 11.6 + f.boost*.24 - start*.822 - 1.21*end
+    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight-.305*start-.44*end, f.z + Math.cos(a)*follow)
+    camera.rotation.set(-.042, -a-f.camLead+start*.315+end*.265, -f.camRoll, 'YXZ')
     const strike = flight.strike
     this.impact.update(strike,f.time)
     if(strike && f.time>=strike.when && f.time-strike.when<.36) {

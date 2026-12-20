@@ -1,6 +1,6 @@
 import { angle, at, bearing, clamp, collision, gates, locate, mix, plane } from './course.ts'
 import type { Collision } from './course.ts'
-import { interpolate, Skimmer, step } from './skimmer.ts'
+import { interpolate, Skimmer, step, swell } from './skimmer.ts'
 import type { AirframeState, Input } from './skimmer.ts'
 
 export { step, cruise, topSpeed } from './skimmer.ts'
@@ -35,13 +35,44 @@ export class Flight extends Skimmer {
   onCue?: (event: Cue) => void
   private exhausted = false
   private interrupted = false
+  private atFlag: AirframeState | null = null
+  private deceleration = 0
+  private coastTicks = 0
 
   get total() { return this.time + this.misses * penalty }
+  get afterFlag() { return this.coastTicks*step }
+  get coasting() { return this.phase==='finished' && this.afterFlag<2.6 }
 
   sample(fraction: number) {
     const n = this.history.length
-    if(n<2 || fraction>=1 || this.interrupted) return this.pose
+    if(n<2 || fraction>=1 || this.interrupted) return this.coastTicks ? this.history[n-1] : this.pose
     return interpolate(this.history[n-2],this.history[n-1],fraction)
+  }
+
+  // The stopwatch and gate results are latched at the plane. Integrate the
+  // visual run-out separately so the ship can clear the final three rings.
+  coast() {
+    const p = this.atFlag
+    if (!p || !this.coasting) return
+    this.coastTicks++
+    const t = this.afterFlag
+    const drag = Math.exp(-this.deceleration*t)
+    const distance = p.speed*(1-drag)/this.deceleration
+    const x = p.x + Math.sin(p.course)*distance
+    const z = p.z - Math.cos(p.course)*distance
+    const time = p.time+t, roll = Math.exp(-4.3*t)
+    const y = mix(1.05+.28*swell(x,z,time),p.y,roll)
+    const next = {
+      ...p,x,y,z,time,travel:p.travel+distance,speed:p.speed*drag,
+      yaw:mix(p.course,p.yaw,roll),bank:p.bank*roll,slip:p.slip*roll,rate:p.rate*roll,
+      camYaw:mix(p.course,p.camYaw,Math.exp(-2.87*t)),camRoll:p.camRoll*roll,
+      camLead:p.camLead*roll,camHeight:mix(3.54,p.camHeight,roll),
+      pitch:p.pitch*roll-.048*Math.sin(Math.min(t*2.37,Math.PI)),
+      boost:p.boost*roll,brake:Math.sin(Math.min(t*2.19,Math.PI))*.65,
+      rpm:mix(.21,p.rpm,drag),left:mix(.151,p.left,roll),right:mix(.151,p.right,roll),
+    }
+    this.history.push(next)
+    if (this.history.length>150) this.history.shift()
   }
 
   start() {
@@ -146,6 +177,13 @@ export class Flight extends Skimmer {
       this.z = mix(oldZ,this.z,fraction)
       this.time -= step*(1-fraction)
       this.phase = 'finished'
+      this.atFlag = this.pose
+      // An off-centre finish can point at a rock. Limit the roll-out to the
+      // available clear water instead of flying through it behind the score.
+      let clear = 0
+      while(clear<78 && !collision(this.x+Math.sin(this.course)*clear,
+        this.z-Math.cos(this.course)*clear,this.course)) clear++
+      this.deceleration = Math.max(1.83,this.speed/Math.max(1,clear-4))
       this.notify('finish')
     }
   }

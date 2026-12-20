@@ -74,18 +74,23 @@ function boot() {
       boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
       brake: keys.has('KeyS') || keys.has('ArrowDown'),
     }
-    for (let i=0; i<ticks && f.phase === 'flying'; ++i) f.tick(input)
-    if (f.phase === 'finished') {
+    const wasPlaying = f.phase==='flying'
+    for (let i=0; i<ticks; ++i) {
+      if(f.coasting) f.coast()
+      else if(f.phase==='flying') f.tick(input)
+      else break
+    }
+    if (wasPlaying && f.phase==='finished') {
       keys.clear()
       screens(f)
     }
-    if (stepped || f.phase==='finished') draw()
+    if (stepped) draw()
   }
 
   // Integrate up to each key transition using the old state. A short
   // correction no longer disappears between slow presentation frames.
   function advanceTo(now: number) {
-    if (stepped || f.phase!=='flying' || now<=last) return
+    if (stepped || (f.phase!=='flying' && !f.coasting) || now<=last) return
     accumulator += Math.min(.25,(now-last)/1000)
     last = now
     const ticks = Math.floor(accumulator / step)
@@ -96,13 +101,13 @@ function boot() {
   function animate(now: number) {
     const elapsed = Math.max(0,(now-lastFrame)/1000)
     lastFrame = now
-    if (f.phase === 'flying') {
-      if (f.time > 1 && elapsed > 0) {
+    if (f.phase === 'flying' || f.coasting) {
+      if (f.phase==='flying' && f.time > 1 && elapsed > 0) {
         world.sampleFrame(elapsed)
         if(params.has('metrics')) frames.push(elapsed*1000)
       }
       advanceTo(now)
-      if(f.phase==='flying') draw(accumulator/step)
+      draw(accumulator/step)
     } else if (f.phase==='ready' && !document.hidden && !reducedMotion.matches && now-last>1000/30) {
       menuTime += Math.min(75,now-last)
       last=now
@@ -142,7 +147,7 @@ function boot() {
       return
     }
     if (e.repeat) return
-    if (stepped && f.phase === 'flying' && manual[e.code]) simulate(manual[e.code])
+    if (stepped && (f.phase==='flying' || f.coasting) && manual[e.code]) simulate(manual[e.code])
     if (e.code === 'Escape') f.phase === 'flying' ? pause() : resume()
     if (e.code === 'KeyR') restart()
     if (e.code === 'KeyM') toggle()

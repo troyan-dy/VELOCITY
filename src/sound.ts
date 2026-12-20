@@ -120,26 +120,28 @@ export class Mixer {
     this.lastUpdate=t
     this.gate=f.next
     const flying=f.phase==='flying'
-    const flow=flying ? clamp(f.speed/133) : 0
-    const bank=Math.abs(f.bank)
-    const gust=.06*Math.sin(f.time*2.39)+.041*Math.sin(f.time*7.7+.61)+.057*Math.sin(f.time*.79)
+    const tail=f.coasting ? f.sample(1) : null
+    const state=tail??f
+    const flow=flying||tail ? clamp(state.speed/133) : 0
+    const bank=Math.abs(state.bank)
+    const gust=.06*Math.sin(state.time*2.39)+.041*Math.sin(state.time*7.7+.61)+.057*Math.sin(state.time*.79)
     for(const r of this.rotors) {
-      const load=flying ? f.thrust(r.side) : 0
-      const flutter=Math.sin(f.time*5.16+r.side*2.)*.71+Math.sin(f.time*1.713)*.83
-      const fundamental=30+64*f.rpm+load*5+flutter
+      const load=tail ? (r.side<0 ? tail.left : tail.right)*flow : flying ? f.thrust(r.side) : 0
+      const flutter=Math.sin(state.time*5.16+r.side*2.)*.71+Math.sin(state.time*1.713)*.83
+      const fundamental=30+64*state.rpm+load*5+flutter
       r.main.frequency.setTargetAtTime(fundamental,t,.073)
-      r.compressor.frequency.setTargetAtTime(190+f.rpm*694+load*57+12*r.side+flutter*3,t,.122)
-      r.tone.gain.setTargetAtTime(flying ? .017+.053*load : 0,t,.062)
-      r.blade.gain.setTargetAtTime(load*(.012+.006*f.boost),t,.072)
-      r.pipe.frequency.setTargetAtTime(116+f.rpm*173+load*137+r.side*21,t,.035)
+      r.compressor.frequency.setTargetAtTime(190+state.rpm*694+load*57+12*r.side+flutter*3,t,.122)
+      r.tone.gain.setTargetAtTime((flying ? .017 : .017*flow)+.053*load,t,.062)
+      r.blade.gain.setTargetAtTime(load*(.012+.006*state.boost),t,.072)
+      r.pipe.frequency.setTargetAtTime(116+state.rpm*173+load*137+r.side*21,t,.035)
       r.pressure.gain.setTargetAtTime(load*(.199+gust*.49),t,.058)
     }
     this.air.gain.setTargetAtTime(flow*(.168+gust*.34+bank*.132),t,.083)
     this.wind.frequency.setTargetAtTime(322+flow*977+bank*578,t,.085)
     this.surf.gain.setTargetAtTime(flow*(.059+.067*bank+.062*gust),t,.082)
-    this.spray.pan.setTargetAtTime(f.bank*.87,t,.071)
-    this.brake.gain.setTargetAtTime(flow*f.brake*.273,t,.052)
-    this.exhaust.gain.setTargetAtTime(flying ? f.power*(.335+.223*f.boost) : 0,t,.073)
+    this.spray.pan.setTargetAtTime(state.bank*.87,t,.071)
+    this.brake.gain.setTargetAtTime(flow*state.brake*.273,t,.052)
+    this.exhaust.gain.setTargetAtTime(flying ? f.power*(.335+.223*f.boost) : flow*.236,t,.073)
 
     if(f.boost>.23 && !this.burning && live && flying) {
       this.burning=true

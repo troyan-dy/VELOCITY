@@ -30,7 +30,7 @@ function inputs() {
     for (let i=0;i<12;i++) f.tick(control)
   }
   if(f.phase==='finished')
-    for(let i=0;i<22;i++) log.push({axis:0,boost:false,brake:false})
+    for(let i=0;i<32;i++) log.push({axis:0,boost:false,brake:false})
   return {log,events,total:f.total,next:f.next,hits:f.hits,misses:f.misses}
 }
 
@@ -82,7 +82,7 @@ async function video() {
     }
     for(let j=0;j<fps/10;++j) {
       await page.keyboard.press(fps===60?'v':'b')
-      if (!screenshot || index<=result.total*10+1)
+      if (!screenshot || index<=result.total*10+27)
         screenshot=await page.screenshot({type:'jpeg',quality:97})
       if(!pipe.stdin.write(screenshot)) await once(pipe.stdin,'drain')
     }

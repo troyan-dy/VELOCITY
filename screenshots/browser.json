@@ -1,0 +1,796 @@
+{
+  "tests": {
+    "local HTML and silent launch": true,
+    "start and acceleration": true,
+    "right bank": true,
+    "pause": true,
+    "cleared held input": true,
+    "mute": true,
+    "left bank": true,
+    "precise gate awards energy": true,
+    "miss adds one penalty": true,
+    "no repeated penalty": true,
+    "contact slows down": true,
+    "collision recovers once": true,
+    "boost speed and cost": true,
+    "background pause": true,
+    "finish lists total": true,
+    "best survives reload": true,
+    "complete race with keyboard steering and boost": true,
+    "restart resets without multiplying sounds or canvases": true,
+    "real-time production build": true,
+    "no browser errors": true
+  },
+  "faults": [],
+  "warnings": [],
+  "records": {
+    "menu": {
+      "phase": "ready",
+      "time": 0,
+      "s": 0,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 0,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 0,
+      "sound": {
+        "state": "idle",
+        "engines": 0,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "approach": {
+      "phase": "flying",
+      "time": 3.0999999999999917,
+      "s": 181.31083333333385,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.0999999999999917,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "start and acceleration": {
+      "phase": "flying",
+      "time": 3.0999999999999917,
+      "s": 181.31083333333385,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.0999999999999917,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "wide": {
+      "phase": "flying",
+      "time": 3.0999999999999917,
+      "s": 181.31083333333385,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.0999999999999917,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "lean": {
+      "phase": "flying",
+      "time": 3.4999999999999902,
+      "s": 215.70824512665337,
+      "side": 7.507626986173787,
+      "lateral": 27.167393304110924,
+      "bank": 0.32120653575785135,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.4999999999999902,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 45,
+      "frames": 0,
+      "fps": null
+    },
+    "pause": {
+      "phase": "paused",
+      "time": 3.4999999999999902,
+      "s": 215.70824512665337,
+      "side": 7.507626986173787,
+      "lateral": 27.167393304110924,
+      "bank": 0.32120653575785135,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.4999999999999902,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 45,
+      "frames": 0,
+      "fps": null
+    },
+    "precise gate awards energy": {
+      "phase": "flying",
+      "time": 3.799999999999989,
+      "s": 240.75320470208487,
+      "side": -10.59192967525168,
+      "lateral": -3.7535356003635564e-8,
+      "bank": 0.10152726165364827,
+      "next": 1,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.799999999999989,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 46,
+      "frames": 0,
+      "fps": null
+    },
+    "center": {
+      "phase": "flying",
+      "time": 3.799999999999989,
+      "s": 240.75320470208487,
+      "side": -10.59192967525168,
+      "lateral": -3.7535356003635564e-8,
+      "bank": 0.10152726165364827,
+      "next": 1,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.799999999999989,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 46,
+      "frames": 0,
+      "fps": null
+    },
+    "turn": {
+      "phase": "flying",
+      "time": 4.300000000000003,
+      "s": 282.0833449011367,
+      "side": -0.2930544636437837,
+      "lateral": 28.42980881958243,
+      "bank": 0.5247029431507505,
+      "next": 1,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 4.300000000000003,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 47,
+      "frames": 0,
+      "fps": null
+    },
+    "crossing": {
+      "phase": "flying",
+      "time": 5.700000000000073,
+      "s": 406.32027570711864,
+      "side": 2.9345478133745146,
+      "lateral": 0.00019304991048137152,
+      "bank": 0.0006953999181457955,
+      "next": 1,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 5.700000000000073,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 54,
+      "frames": 0,
+      "fps": null
+    },
+    "miss adds one penalty": {
+      "phase": "flying",
+      "time": 3.9999999999999885,
+      "s": 239.28575862676456,
+      "side": 46,
+      "lateral": 29.999999959390028,
+      "bank": 0.49831687597839364,
+      "next": 1,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 1,
+      "hits": 0,
+      "total": 5.9999999999999885,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 45,
+      "frames": 0,
+      "fps": null
+    },
+    "contact slows down": {
+      "phase": "flying",
+      "time": 7.300000000000153,
+      "s": 540.7033058794914,
+      "side": 40.93456146544909,
+      "lateral": 0,
+      "bank": 0.342151873517129,
+      "next": 2,
+      "speed": 36.916666666666664,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 2,
+      "hits": 1,
+      "total": 11.300000000000153,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 53,
+      "frames": 0,
+      "fps": null
+    },
+    "impact": {
+      "phase": "flying",
+      "time": 7.300000000000153,
+      "s": 540.7033058794914,
+      "side": 40.93456146544909,
+      "lateral": 0,
+      "bank": 0.342151873517129,
+      "next": 2,
+      "speed": 36.916666666666664,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 2,
+      "hits": 1,
+      "total": 11.300000000000153,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 53,
+      "frames": 0,
+      "fps": null
+    },
+    "collision recovers once": {
+      "phase": "flying",
+      "time": 8.500000000000158,
+      "s": 615.4533058794914,
+      "side": 1.1637913296237503,
+      "lateral": 0,
+      "bank": 0.00001822893181516356,
+      "next": 2,
+      "speed": 87.31666666666639,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 2,
+      "hits": 1,
+      "total": 12.500000000000158,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 56,
+      "frames": 0,
+      "fps": null
+    },
+    "boost": {
+      "phase": "flying",
+      "time": 13.599999999999868,
+      "s": 1156.0234490740538,
+      "side": 0,
+      "lateral": 0,
+      "bank": -0.0000069906684321195635,
+      "next": 5,
+      "speed": 132.77777777777777,
+      "energy": 0.6934000000000058,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 13.599999999999868,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 48,
+      "frames": 0,
+      "fps": null
+    },
+    "boost speed and cost": {
+      "phase": "flying",
+      "time": 13.599999999999868,
+      "s": 1156.0234490740538,
+      "side": 0,
+      "lateral": 0,
+      "bank": -0.0000069906684321195635,
+      "next": 5,
+      "speed": 132.77777777777777,
+      "energy": 0.6934000000000058,
+      "centered": 1,
+      "misses": 0,
+      "hits": 0,
+      "total": 13.599999999999868,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 48,
+      "frames": 0,
+      "fps": null,
+      "initialEnergy": 1
+    },
+    "finish": {
+      "phase": "finished",
+      "time": 73.83987735848247,
+      "s": 6430,
+      "side": 0,
+      "lateral": 0,
+      "bank": 8.281607847674972e-29,
+      "next": 36,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 8,
+      "misses": 4,
+      "hits": 0,
+      "total": 81.83987735848247,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 16,
+      "frames": 0,
+      "fps": null
+    },
+    "finish lists total": {
+      "phase": "finished",
+      "time": 73.83987735848247,
+      "s": 6430,
+      "side": 0,
+      "lateral": 0,
+      "bank": 8.281607847674972e-29,
+      "next": 36,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 8,
+      "misses": 4,
+      "hits": 0,
+      "total": 81.83987735848247,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 16,
+      "frames": 0,
+      "fps": null
+    },
+    "best survives reload": "Личный рекорд 01:21,840",
+    "complete race with keyboard steering and boost": {
+      "phase": "finished",
+      "time": 49.25654418035119,
+      "s": 6430,
+      "side": -0.8753666199083804,
+      "lateral": -0.0013942642331225494,
+      "bank": -0.00023044857301782865,
+      "next": 36,
+      "speed": 132.77777777777777,
+      "energy": 1,
+      "centered": 36,
+      "misses": 0,
+      "hits": 0,
+      "total": 49.25654418035119,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 16,
+      "frames": 0,
+      "fps": null
+    },
+    "restart resets without multiplying sounds or canvases": {
+      "phase": "flying",
+      "time": 3.0999999999999917,
+      "s": 181.31083333333385,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.0999999999999917,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "repeat": {
+      "phase": "flying",
+      "time": 3.0999999999999917,
+      "s": 181.31083333333385,
+      "side": 0,
+      "lateral": 0,
+      "bank": 0,
+      "next": 0,
+      "speed": 88.33333333333333,
+      "energy": 0.68,
+      "centered": 0,
+      "misses": 0,
+      "hits": 0,
+      "total": 3.0999999999999917,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1600,
+        800
+      ],
+      "quality": 1,
+      "drawCalls": 44,
+      "frames": 0,
+      "fps": null
+    },
+    "strait": {
+      "phase": "flying",
+      "time": 20.691666666666134,
+      "s": 2257.618153747294,
+      "side": -9.315018687053472,
+      "lateral": 6.306560703469666,
+      "bank": 0.19300601278499735,
+      "next": 11,
+      "speed": 88.33333333333333,
+      "energy": 0.9344249999999945,
+      "centered": 8,
+      "misses": 0,
+      "hits": 0,
+      "total": 20.691666666666134,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 57,
+      "frames": 5510,
+      "fps": 279.911403722677,
+      "p95": 3.6999999999989086,
+      "maxMs": 7.100000000000364
+    },
+    "bend": {
+      "phase": "flying",
+      "time": 31.19999999999887,
+      "s": 3189.827293790791,
+      "side": -7.975354871658342,
+      "lateral": -0.018934675923718256,
+      "bank": -0.10396670321862683,
+      "next": 16,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 13,
+      "misses": 0,
+      "hits": 0,
+      "total": 31.19999999999887,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 53,
+      "frames": 8452,
+      "fps": 279.93058039562027,
+      "p95": 3.6999999999989086,
+      "maxMs": 7.100000000000364
+    },
+    "return": {
+      "phase": "flying",
+      "time": 49.13333333333119,
+      "s": 4780.787376844085,
+      "side": -4.866130163859514,
+      "lateral": -1.680790245907925,
+      "bank": -0.10957530306235769,
+      "next": 26,
+      "speed": 88.33333333333333,
+      "energy": 1,
+      "centered": 23,
+      "misses": 0,
+      "hits": 0,
+      "total": 49.13333333333119,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 41,
+      "frames": 13473,
+      "fps": 279.94215401494296,
+      "p95": 3.6999999999970896,
+      "maxMs": 7.100000000000364
+    },
+    "final-gate": {
+      "phase": "flying",
+      "time": 64.17499999999714,
+      "s": 6355.177223002738,
+      "side": -1.4377679946328112,
+      "lateral": -0.3251394863771543,
+      "bank": -0.022679933512417264,
+      "next": 35,
+      "speed": 132.77777777777777,
+      "energy": 0.8266250000000033,
+      "centered": 32,
+      "misses": 0,
+      "hits": 0,
+      "total": 64.17499999999714,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 18,
+      "frames": 17683,
+      "fps": 279.94712303394056,
+      "p95": 3.6999999999970896,
+      "maxMs": 7.100000000000364
+    },
+    "real-time production build": {
+      "phase": "finished",
+      "time": 64.73851898672616,
+      "s": 6430,
+      "side": -1.4743821801480184,
+      "lateral": -0.002631588384698383,
+      "bank": -0.00039772816545999404,
+      "next": 36,
+      "speed": 132.77777777777777,
+      "energy": 1,
+      "centered": 33,
+      "misses": 0,
+      "hits": 0,
+      "total": 64.73851898672616,
+      "sound": {
+        "state": "running",
+        "engines": 3,
+        "muted": false
+      },
+      "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "size": [
+        1920,
+        1080
+      ],
+      "quality": 1,
+      "drawCalls": 16,
+      "frames": 17842,
+      "fps": 279.9474059127612,
+      "p95": 3.6999999999970896,
+      "maxMs": 7.100000000000364
+    },
+    "no browser errors": []
+  },
+  "browser": "chrome 159.0.8154.112"
+}

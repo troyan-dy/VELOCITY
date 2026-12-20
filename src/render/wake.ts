@@ -40,20 +40,20 @@ function spray(paint: Paint) {
         vec4 row = mix(trail[i],trail[i+1],fract(ix));
         float wash = smoothstep(.39,1.,seed.y);
         float clump = .5+.5*sin(age*6.37+side*2.+travel*.66);
-        float spread = (.094+.07*age)*position.y;
-        float throwOut = (1.16+.493*age + spread*2.+.14*thrust) * side;
-        float lift = .115 + (.065+.077*age) * (position.z*1.6+.64);
+        float spread = (.092+.059*age)*position.y;
+        float throwOut = (1.26+.437*age + spread*1.93+.14*thrust) * side;
+        float lift = .213 + (.095+.092*age) * (position.z*1.66+.64);
         lift += .055*clump + .29*pow(seed.w,6.)*smoothstep(.08,.26,t);
-        lift += .26*max(0.,bank*side);
+        lift += .39*max(0.,bank*side);
         vec3 p = vec3(row.x+throwOut*row.z, max(.055,lift), row.y+throwOut*row.w);
         vec4 eye = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*eye;
-        float size = (.014 + seed.z*.031 + .29*wash*wash) * (1.+.31*age);
+        float size = (.016 + seed.z*.031 + .317*wash*wash) * (1.+.325*age);
         gl_PointSize = clamp(size*pixels/max(.3,-eye.z),1.,135.);
-        float density = (.46+.45*seed.w) * (1.-wash*.879) * (.66+.52*clump);
-        density *= smoothstep(.0,.152,t) * (1.-smoothstep(.58,.98,t)) * flow;
+        float density = (.39+.409*seed.w) * (1.-wash*.861) * (.65+.55*clump);
+        density *= smoothstep(.0,.105,t) * (1.-smoothstep(.58,.98,t)) * flow;
         density *= 1.-.57*abs(position.y);
-        mist = vec4(mix(vec3(.645,.653,.685),vec3(1.,.885,.828),.54+seed.z*.46), density);
+        mist = vec4(mix(vec3(.767,.657,.683),vec3(1.,.875,.852),.612+seed.z*.388), density);
         skew = side*(1.+wash);
       }
     `,
@@ -78,21 +78,24 @@ function spray(paint: Paint) {
 // Low, aerated sheets sit below the ballistic droplets. Both read the same
 // history of contact points, keeping their curves together in a fast turn.
 function froth(foam: ReturnType<typeof spray>, side: number) {
-  const mesh = new T.Mesh(new T.PlaneGeometry(1,1,1,16), new T.ShaderMaterial({
+  const mesh = new T.Mesh(new T.PlaneGeometry(1,1,8,16), new T.ShaderMaterial({
     uniforms: {...foam.uniforms, flank:{value:side}},
     side: T.DoubleSide, forceSinglePass: true, transparent:true, depthWrite:false,
     vertexShader: `
       uniform vec4 trail[17];
-      uniform float flank, thrust;
+      uniform float flank, thrust, clock;
       varying vec2 coord;
       void main() {
         float age = (1.-uv.y)*8.;
         float across = uv.x*2.-1.;
         vec4 row = trail[int(age*2.+.5)];
-        float offset = 1.16+.493*age+.14*thrust+across*(.32+.196*age);
-        vec2 p = row.xy+row.zw*(flank*offset);
+        float reach = 1.26+.437*age+.14*thrust+across*(.34+.227*age);
+        vec2 p = row.xy+row.zw*(flank*reach);
         coord = vec2(across,age);
-        gl_Position = projectionMatrix*viewMatrix*vec4(p.x,.126,p.y,1.);
+        float rise = .083*sin(dot(p,vec2(.24,.33))+1.31*clock)
+                   + .067*sin(dot(p,vec2(-.35,.17))-1.15*clock)
+                   + .042*sin(dot(p,vec2(.09,.66))+1.63*clock);
+        gl_Position = projectionMatrix*viewMatrix*vec4(p.x,rise+.048,p.y,1.);
       }
     `,
     fragmentShader: `
@@ -104,13 +107,14 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
         vec2 st = vec2(coord.x*.36+flank*.181, (age-travel*.83)*.091);
         vec4 patchiness = texture2D(noiseMap,st);
         vec4 grain = texture2D(noiseMap,st*vec2(2.89,1.42));
-        float x = coord.x + (patchiness.r-.5)*.24;
+        float x = coord.x + (patchiness.r-.5)*.42;
         float width = max(0.,1.-x*x);
         float foam = smoothstep(.16,.86,.63*patchiness.r+.24*grain.r+.13*grain.g);
-        float mass = (.24+.8*foam)*width*width*flow;
+        float broken = smoothstep(.203,.734,patchiness.g+.14*grain.a);
+        float mass = (.18+.54*foam+.204*broken)*width*width*flow;
         float life = smoothstep(.16,2.4,age)*(1.-smoothstep(4.79,7.92,age));
-        vec3 col = mix(vec3(.548,.672,.706),vec3(1.,.81,.764),.32+.68*foam);
-        gl_FragColor = vec4(col,mass*life*.83);
+        vec3 col = mix(vec3(.724,.663,.679),vec3(1.,.836,.801),.44+.56*foam);
+        gl_FragColor = vec4(col,mass*life*.73);
       }
     `,
   }))
@@ -156,7 +160,7 @@ export class Wake {
     points.geometry.setDrawRange(0, Math.round(count*quality))
     for (let i = 0; i <= 16; ++i) {
       const p = sample(i*.5), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
-      u.trail.value[i].set(p.x-1.54*sin,p.z+1.54*cos,cos,sin)
+      u.trail.value[i].set(p.x-1.32*sin,p.z+1.32*cos,cos,sin)
     }
   }
 }

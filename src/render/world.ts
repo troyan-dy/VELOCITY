@@ -5,6 +5,7 @@ import { Airframe } from './hull.ts'
 import { makeMist, makeSurf } from './coast.ts'
 import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
+import { Lens } from './lens.ts'
 import { Propulsion } from './propulsion.ts'
 import { makeRings } from './rings.ts'
 import { cloudField, makeSky } from './sky.ts'
@@ -21,6 +22,7 @@ export class World {
   private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
+  private lens = new Lens()
   private rings = makeRings(this.materials)
   private height = 0
   private quality = 1
@@ -28,7 +30,7 @@ export class World {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
-      canvas, antialias:true, alpha:false, powerPreference:'high-performance',
+      canvas, antialias:false, alpha:false, powerPreference:'high-performance',
     })
     this.renderer.setClearColor(0xe88781)
     this.materials.clouds.value = cloudField(this.renderer,this.materials.noiseMap.value)
@@ -53,6 +55,7 @@ export class World {
     const width = Math.max(1,Math.round(w*density))
     this.height = Math.max(1,Math.round(h*density))
     this.renderer.setSize(width,this.height,false)
+    this.lens.resize(width,this.height,this.quality)
     this.ocean.resize(width,this.height,.6875*this.quality)
     this.camera.aspect = w/h
   }
@@ -73,7 +76,7 @@ export class World {
     return {
       gpu: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
       size: [gl.drawingBufferWidth,gl.drawingBufferHeight], quality: this.quality,
-      drawCalls: this.renderer.info.render.calls,
+      drawCalls: this.lens.draws,
     }
   }
 
@@ -103,7 +106,7 @@ export class World {
     this.ship.update(f)
     this.engines.update(f)
     this.wake.update(f,flight.history,pixels,this.quality)
-    this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course,f.speed)
-    this.renderer.render(this.scene,camera)
+    this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course)
+    this.lens.render(this.renderer,this.scene,camera,f)
   }
 }

@@ -27,7 +27,6 @@ export class Ocean {
   })
   private focus = new T.Vector3()
   private hull = new T.Vector4()
-  private speed = {value: 0}
   mesh: T.Mesh
 
   constructor(paint: Paint) {
@@ -37,7 +36,7 @@ export class Ocean {
       side: T.DoubleSide,
       uniforms: {
         ...paint, waves: {value: waves}, reflection: {value: this.target.texture},
-        mirrorVP: {value: this.vp}, hull: {value: this.hull}, speed: this.speed,
+        mirrorVP: {value: this.vp}, hull: {value: this.hull},
       },
       vertexShader: `
         uniform float clock;
@@ -62,8 +61,10 @@ export class Ocean {
         uniform mat4 mirrorVP;
         uniform vec3 sunDir;
         uniform vec4 hull;
+        uniform vec4 archPose;
+        uniform float archRadius;
         uniform vec4 nozzles[2];
-        uniform float clock, speed;
+        uniform float clock;
         varying vec3 world;
         varying vec2 swell;
 
@@ -93,6 +94,7 @@ export class Ocean {
           vec3 ray = reflect(dir,n);
           vec3 mirrorRay = vec3(dir.x,-dir.y,dir.z);
           float angle = clamp(-dir.y,0.,1.);
+          float nearWater = 1.-smoothstep(8.,30.,dist);
           float grazing = pow(1.-angle, 4.55);
           // Keep the grazing facets inside the reflected hemisphere at the horizon.
           vec3 reflected = mix(mirrorRay,ray, chop);
@@ -106,18 +108,18 @@ export class Ocean {
           vec3 refl = textureLod(reflection,uv,lod).rgb;
           float sky = smoothstep(.18,.75,refl.r);
           float crest = clamp(.44 + wave.z*.85 + n.z*1.95,0.,1.);
-          vec3 depth = mix(vec3(.005,.097,.127),vec3(.016,.303,.326),crest);
+          vec3 depth = mix(vec3(.004,.068,.087),vec3(.017,.291,.312),crest);
           depth *= .94+.06*sky;
           float fresnel = clamp(.011 + grazing*.878 + dot(n.xz,dir.xz)*.48,.013,.98);
           vec3 surf = mix(depth, refl * vec3(.756,.776,.851),fresnel);
           surf += vec3(.0,.086,.093) * smoothstep(.63,.96,crest) * (1.-angle);
-          surf += vec3(.006,.069,.077)*(1.-sky)*(1.-angle);
+          surf += vec3(.0,.064,.067)*(1.-sky)*(1.-angle);
 
           // Amber lines from the actual reflected spans. Preserve the hot core
           // when a single broken strip is narrower than a screen pixel.
           float gold = smoothstep(.65,.968,refl.r) * smoothstep(.576,.86,refl.g)
                      * smoothstep(.087,.3,refl.r-refl.b);
-          surf += vec3(1.15,.382,.063)*gold;
+          surf += vec3(1.29,.403,.063)*gold;
           surf += vec3(.271,.105,.032) * smoothstep(.62,.945,refl.r) * max(0.,refl.r-refl.g) * (.2+grazing);
           // A path of glints from individual facets, broadening towards the eye.
           vec3 halfV = normalize(sunDir - dir);
@@ -125,12 +127,25 @@ export class Ocean {
           float glint = pow(spark, 880.)*1.48 + pow(spark, 173.)*.36;
           float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
           float visibility = smoothstep(.31,.73,refl.r)*(.046+.954*exposure);
-          surf += vec3(1.21,.428,.114)*(glint + haze*.137) * visibility;
+          surf += vec3(1.28,.431,.085)*(glint + haze*.166) * visibility;
           surf += vec3(.98,.56,.206) * pow(spark,1920.) * 1.77 * visibility;
           surf += vec3(.073,.021,.012) * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
+          // Short capillaries run across the swell. Their glints catch the
+          // sun on tiny intermittent facets, even forward of the long path.
+          mat2 shear = mat2(.871,.491,-.491,.871);
+          vec2 rippleUV = (shear*(p+clock*vec2(.381,.214)))*vec2(.178,.26);
+          vec4 surface = texture2D(noiseMap,rippleUV+wave.xy*.192);
+          vec4 capillary = texture2D(waves,rippleUV*.81+wave.z*.041);
+          float fleck = .31*surface.g+.34*capillary.r+.29*capillary.g+.16*surface.a;
+          float tip = smoothstep(.612,.897,fleck+.61*n.z);
+          float lit = pow(max(dot(normalize(dir.xz),normalize(sunDir.xz)),.0),96.);
+          float trail = smoothstep(.536,.842, fleck-.875*n.z)*lit;
+          surf += vec3(.0,.14,.15)*tip*nearWater;
+          surf += vec3(1.743,.487,.084)*trail*nearWater*(.335+visibility)*exposure;
+          surf += vec3(.143,.032,.012)*haze*smoothstep(.71,.91,surface.r+fleck*.31);
           surf *= mix(vec3(.728,.804,.946),vec3(1.),mix(exposure,1.,gold));
-          float glancing = smoothstep(13.,74.,dist) * (1.-gold);
-          surf = mix(surf,vec3(.546,.395,.439),glancing*.38);
+          float glancing = smoothstep(14.,74.,dist)*(1.-gold);
+          surf = mix(surf,vec3(.504,.386,.421),glancing*.39);
           float farFog = smoothstep(76.,740.,dist);
           surf = mix(surf,vec3(.898,.531,.512),farFog*.91);
           if (dist<17.) {
@@ -147,19 +162,17 @@ export class Ocean {
           float chop = .84 * (1. - smoothstep(34.,235.,dist));
           float exposure = mix(exposureAt(world),1.,smoothstep(68.,226.,dist));
           vec3 col = sampleSea(dir,world.xz,dist,chop,exposure);
-          // Short shutter along the direction of travel, limited to nearby water.
-          float shutter = (1.-smoothstep(5.,20.,dist))*speed*.0109;
-          if(shutter > .01) {
-            vec2 shift = hull.zw*shutter;
-            col = .28*col + .22*sampleSea(dir,world.xz-shift*.224,dist,chop,exposure)
-                          + .22*sampleSea(dir,world.xz+shift*.224,dist,chop,exposure)
-                          + .14*sampleSea(dir,world.xz-shift*.478,dist,chop,exposure)
-                          + .14*sampleSea(dir,world.xz+shift*.478,dist,chop,exposure);
-          }
           vec2 local = (world.xz-hull.xy) * mat2(-hull.w,hull.z,-hull.z,-hull.w);
           float occlusion = exp(-.28*local.x*local.x-.076*local.y*local.y);
-          col *= 1.-.72*occlusion;
-          gl_FragColor = vec4(col,1.);
+          float keel = exp(-.692*local.x*local.x)*smoothstep(2.5,5.1,local.y);
+          col *= 1.-.72*occlusion-.216*keel;
+          // A narrow patch of illuminated foam under each foot of the arch.
+          vec2 gate = world.xz-archPose.xy;
+          vec2 foot = gate-sign(dot(gate,archPose.zw))*archPose.zw*archRadius;
+          float heat = exp(-.272*dot(foot,foot));
+          float approach = 1.-smoothstep(57.,83.,distance(archPose.xy,hull.xy));
+          col += vec3(1.,.36,.017)*heat*approach*(.28+abs(swell.x)*8.);
+          gl_FragColor = vec4(col,0.);
         }
       `,
     }))
@@ -171,7 +184,7 @@ export class Ocean {
   }
 
   reflect(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.PerspectiveCamera,
-          ship: T.Object3D, yaw: number, speed: number) {
+          ship: T.Object3D, yaw: number) {
     const m = this.mirror
     m.aspect = camera.aspect
     m.fov = camera.fov + 9
@@ -186,7 +199,6 @@ export class Ocean {
     m.updateMatrixWorld()
     this.vp.multiplyMatrices(m.projectionMatrix, m.matrixWorldInverse)
     this.hull.set(ship.position.x, ship.position.z, Math.sin(yaw), -Math.cos(yaw))
-    this.speed.value = speed
     renderer.setRenderTarget(this.target)
     renderer.render(scene, m)
     renderer.setRenderTarget(null)

@@ -1,0 +1,124 @@
+export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
+export const mix = (a: number, b: number, t: number) => a + (b - a) * t
+export const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x))
+export const damp = (a: number, b: number, k: number, dt: number) => mix(a, b, 1 - Math.exp(-k * dt))
+
+export function random(seed: number) {
+  return () => {
+    seed = Math.imul(1664525, seed) + 1013904223 | 0
+    return (seed >>> 0) / 4294967296
+  }
+}
+
+// Stations measure metres along the guide curve. Integrating heading keeps
+// the curve smooth and makes gate planes perpendicular to the local tangent.
+const headings = [
+  [0, 0], [220, 0], [354, 37], [635, 37], [1030, -6],
+  [1920, -6], [2180, -39], [2320, -39], [2720, 16],
+  [3030, 36], [3330, 10], [3660, -36], [3830, -36],
+  [4140, 1], [4330, 1], [4600, 39], [4760, 39],
+  [5160, -23], [5430, -23], [5780, 12], [6850, 12],
+]
+export const finish = 6430
+
+const path = [{ x: 0, z: 0, yaw: 0 }]
+for (let s = 1, i = 1; s <= finish + 365; ++s) {
+  if (s > headings[i][0]) i++
+  const [a, left] = headings[i - 1], [b, right] = headings[i]
+  const yaw = mix(left, right, smooth((s - a) / (b - a))) * Math.PI / 180
+  const p = path[s - 1], mid = (yaw + p.yaw) / 2
+  path.push({ x: p.x + Math.sin(mid), z: p.z - Math.cos(mid), yaw })
+}
+
+export function at(s: number, side = 0) {
+  const idx = clamp(Math.floor(s), 0, path.length - 2), t = s - idx
+  const a = path[idx], b = path[idx + 1], yaw = mix(a.yaw, b.yaw, t)
+  return {
+    x: mix(a.x, b.x, t) + side * Math.cos(yaw),
+    z: mix(a.z, b.z, t) + side * Math.sin(yaw),
+    yaw,
+  }
+}
+
+export const gates = [
+  [229, -9.6, 19.8], [424, 6, 20.5], [626, 9, 20], [807, -6, 18],
+  [983, -11, 17], [1195, -4, 17], [1440, 9, 17], [1660, 14, 16],
+  [1885, 2, 17], [2050, -12, 17], [2210, -17, 16], [2395, -7, 17],
+  [2560, 5, 16], [2720, 15, 16], [2900, 9, 16], [3075, 1, 16],
+  [3230, -10, 16], [3380, -16, 16], [3535, -7, 16], [3700, 5, 16],
+  [3860, 11, 16], [4015, 2, 16], [4190, -9, 17], [4370, 6, 18],
+  [4540, 16, 16], [4700, 6, 16], [4860, -7, 16], [5010, -17, 16],
+  [5170, -9, 16], [5360, 4, 17], [5520, 11, 16], [5680, 1, 17],
+  [5865, -10, 18], [6050, -5, 17], [6250, 5, 17], [finish, 0, 23],
+].map(([s, side, radius]) => ({ s, side, radius, ...at(s, side) }))
+
+// The same footprints are used by collision detection and the stone meshes.
+export interface Slab {
+  x: number; z: number; y: number; yaw: number; w: number; d: number; h: number
+  lean: number; pitch: number; seed: number
+}
+export const slabs: Slab[] = []
+function stone(x: number, z: number, w: number, d: number, h: number, yaw: number, lean: number, pitch = 0, y = -2) {
+  slabs.push({x, z, y, w, d, h, yaw, lean, pitch, seed: slabs.length + 47})
+}
+
+// Framing stones in the approach channel. Positive lean tips a slab east.
+stone(-74, -259, 32, 38, 122, 0.12, 0.39, -0.04)
+stone(-91, -379, 31, 32, 115, -0.22, 0.31, 0.04)
+stone(149, -312, 26, 28, 79, -0.37, -0.41, 0.03)
+stone(-38, -534, 18, 19, 88, 0.15, 0.28)
+stone(12, -593, 37, 45, 50, -0.58, 0.71)
+stone(214, -465, 22, 23, 63, 0.17, 0.47)
+stone(-5, -302, 20, 22, 79, -0.58, 0.28, 0.07, 32)
+stone(-51, -644, 12, 12, 74, -0.22, 0.29, -0.04, 25)
+stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 12)
+
+const rng = random(1317)
+function clear(x: number, z: number, margin: number) {
+  for (let s = 0; s < path.length; s += 7) {
+    const p = path[s]
+    if ((x - p.x) ** 2 + (z - p.z) ** 2 < margin ** 2) return false
+  }
+  return true
+}
+for (const sign of [-1, 1]) {
+  for (let s = 48; s < finish + 180; s += 59 + rng() * 91) {
+    if (s > 140 && s < 600) continue
+    const narrow = s > 1830 && s < 5690
+    const w = 12 + rng() * 24, d = w * (0.65 + rng() * 0.92)
+    const offset = (narrow ? 32 : 43) + 0.51 * Math.hypot(w, d) + rng() * (narrow ? 22 : 66)
+    const p = at(s, sign * offset)
+    if (!clear(p.x, p.z, 29 + Math.hypot(w, d) * 0.5)) continue
+    const h = 29 + rng() * 109
+    stone(p.x, p.z, w, d, h, rng() * 1.8 - 0.9, -sign * (0.13 + rng() * 0.46), rng() * 0.35 - 0.15)
+    if (rng() < 0.39) {
+      const satellite = at(s + 26, sign * (offset + 18))
+      stone(satellite.x, satellite.z, w * 0.62, d * 0.94, h * 0.42, p.yaw + 0.28, -sign * 0.34)
+    }
+  }
+
+  for (let s = 700; s < finish + 260; s += 43 + rng() * 85) {
+    const p = at(s, sign * (145 + rng() * 470))
+    if (!clear(p.x, p.z, 119)) continue
+    stone(p.x, p.z, 14 + 63 * rng(), 26 + 32 * rng(), 14 + 126 * rng(),
+      rng() * 2 - 1, -sign * (0.16 + rng() * 0.7), 0.17)
+    if (rng() < 0.29) {
+      const f = at(s, sign * (9 + rng() * 170))
+      stone(f.x, f.z, 9 + rng() * 24, 10 + rng() * 22, 17 + rng() * 61,
+        -0.69, -sign * 0.48, 0.28, 38 + rng() * 91)
+    }
+  }
+}
+
+export function contact(x: number, z: number) {
+  for (const rock of slabs) {
+    if (rock.y > 0) continue
+    const dx = x - rock.x - (1 - rock.y) * rock.lean
+    const dz = z - rock.z - (1 - rock.y) * rock.pitch
+    if (Math.abs(dx) > 65 || Math.abs(dz) > 65) continue
+    const c = Math.cos(rock.yaw), s = Math.sin(rock.yaw)
+    if (Math.abs(dx * c - dz * s) < rock.w * 0.5 + 2.2 &&
+        Math.abs(dx * s + dz * c) < rock.d * 0.5 + 1.85) return rock.seed
+  }
+  return 0
+}

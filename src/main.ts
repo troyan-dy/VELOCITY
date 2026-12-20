@@ -7,20 +7,22 @@ import { World } from './render/world.ts'
 function boot() {
   const params = new URLSearchParams(location.search)
   const stepped = params.has('step')
-  const world = new World($<HTMLCanvasElement>('#ocean'))
+  const canvas = $<HTMLCanvasElement>('#ocean')
+  const world = new World(canvas)
   const sound = new Sound()
   const f = new Flight()
   const keys = new Set<string>()
   const frames: number[] = []
   let accumulator = 0, last = performance.now(), lastFrame = last
   let menuTime = 0
+  let lost = false
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   sound.muted = read('velocity.mute') === 'yes'
   soundIcon(sound.muted)
   f.onCue = event => sound.cue(event)
 
   function draw(fraction = 1) {
-    world.draw(f,fraction,menuTime/1000)
+    if(!lost) world.draw(f,fraction,menuTime/1000)
     dashboard(f)
     sound.update(f)
   }
@@ -132,7 +134,7 @@ function boot() {
   const manual: Record<string,number> = {Period:1,KeyV:2,KeyB:4,KeyK:12,KeyL:120,KeyJ:600}
   const actions = ['KeyA','KeyD','KeyS','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
   window.addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (lost || e.ctrlKey || e.metaKey || e.altKey) return
     if (actions.includes(e.code)) {
       if (!e.repeat) advanceTo(performance.now())
       if(f.phase === 'flying' && !e.repeat) keys.add(e.code)
@@ -163,6 +165,21 @@ function boot() {
   window.addEventListener('blur',pause)
   document.addEventListener('visibilitychange',() => {if (document.hidden) pause()})
   window.addEventListener('resize',()=>{world.resize();draw()})
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault()
+    lost=true
+    pause()
+    $('#loading').textContent='Восстанавливаем графику…'
+    $('#loading').style.fontSize='1.2rem'
+    $('#loading').hidden=false
+  })
+  canvas.addEventListener('webglcontextrestored',()=>{
+    world.rebuildSky()
+    world.resize()
+    lost=false
+    draw()
+    $('#loading').hidden=true
+  })
   $('#primary').addEventListener('click',primary)
   $('#sound').addEventListener('click',toggle)
   refresh()

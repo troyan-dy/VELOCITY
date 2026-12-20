@@ -68,7 +68,8 @@ async function video() {
     '-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),
     '-vcodec','mjpeg','-i','pipe:0','-f','s16le','-ar','48000','-ac','2','-i',dir+'/mix.pcm',
     '-vf','scale=in_range=full:out_range=tv:out_color_matrix=bt709,format=yuv420p',
-    '-c:v','libx264','-preset','veryfast','-crf','16','-colorspace','bt709','-color_primaries','bt709',
+    '-c:v','libx264','-preset','medium','-crf','18','-g',String(fps*2),
+    '-colorspace','bt709','-color_primaries','bt709',
     '-color_trc','bt709','-c:a','aac','-b:a','192k','-movflags','+faststart',dir+'/VELOCITY.mp4',
   ],{windowsHide:true,stdio:['pipe','ignore','inherit']})
   const exit = once(pipe,'exit')

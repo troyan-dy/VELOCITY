@@ -26,6 +26,7 @@ export class World {
   private lens = new Lens()
   private impact = new Impact()
   private rings = makeRings(this.materials)
+  private stones = makeStones(this.materials)
   private height = 0
   private quality = 1
   private slow = 0
@@ -36,10 +37,8 @@ export class World {
       canvas, antialias:false, alpha:false, powerPreference:'high-performance',
     })
     this.renderer.setClearColor(0xe88781)
-    this.materials.clouds.value = cloudField(this.renderer,this.materials.noiseMap.value)
-    const stones = makeStones(this.materials)
-    castShadows(this.renderer,stones,this.materials)
-    this.scene.add(makeSky(this.materials),stones,this.rings.group,makeMist(this.materials))
+    this.rebuildSky()
+    this.scene.add(makeSky(this.materials),this.rings.group,makeMist(this.materials))
     this.ship.add(this.engines.metal,this.engines.fire)
     // The sea reflects the scenery and the solid airframe. Spray and
     // luminous exhaust have their own treatment at the surface.
@@ -51,6 +50,17 @@ export class World {
     this.engines.fire.traverse(child=>child.layers.set(1))
     this.camera.layers.enable(1)
     this.resize()
+  }
+
+  // A restored WebGL context has no pixels in its offscreen render targets.
+  // Recreate just the two static passes without touching the ongoing race.
+  rebuildSky() {
+    const paint = this.materials
+    paint.clouds.value?.dispose()
+    paint.sunDepth.value?.dispose()
+    paint.clouds.value = cloudField(this.renderer,paint.noiseMap.value)
+    castShadows(this.renderer,this.stones,paint)
+    this.scene.add(this.stones)
   }
 
   resize() {

@@ -45,7 +45,7 @@ function plume(u: EnginePaint) {
         for(int i=0;i<28;++i) {
           float z = max(.0,p.z+.052);
           vec2 offset = p.xy;
-          offset.x -= (flank*.019+drift*.143)*z;
+          offset.x -= (flank*.015+drift*.116)*(p.z+.235);
           offset.y += .013*z-.007*z*z;
           vec2 st = offset*vec2(1.36,1.19)+vec2(flank*.317-speed*.067,z*.18-speed*.384);
           vec4 n = textureLod(noiseMap,st,.83);
@@ -95,7 +95,7 @@ export class Propulsion {
     for(const flank of [-1,1]) {
       const uniforms: EnginePaint = {
         ...paint, power:{value:0}, spool:{value:0}, boost:{value:0},
-        drift:{value:0}, flank:{value:flank},
+        drift:{value:0}, flank:{value:flank}, rotationPhase:{value:0},
       }
       this.settings.push(uniforms)
       const casing = new T.Mesh(geometry,nozzleMaterial(uniforms))
@@ -111,6 +111,7 @@ export class Propulsion {
     for (const [i,u] of this.settings.entries()) {
       u.power.value = u.flank.value<0 ? f.left : f.right
       u.spool.value = f.rpm
+      u.rotationPhase.value = f.rotorPhase
       u.boost.value = f.boost
       u.drift.value = clamp(f.slip*4,-1,1)
       const {x,y,z} = this.metal.children[i].getWorldPosition(this.origin)

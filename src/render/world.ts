@@ -23,7 +23,7 @@ export class World {
   private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
-  private lens = new Lens()
+  private lens = new Lens(this.materials)
   private impact = new Impact()
   private rings = makeRings(this.materials)
   private stones = makeStones(this.materials)
@@ -108,6 +108,7 @@ export class World {
       f.y += .041*Math.sin(idleTime*1.781)
       f.bank = .018*Math.sin(idleTime*1.198)
       f.pitch = .01*Math.sin(idleTime*1.041)
+      f.rotorPhase = idleTime*2.81
       f.left = .186+.015*Math.sin(idleTime*2.624)
       f.right = .186+.015*Math.sin(idleTime*2.577+.565)
     }
@@ -144,6 +145,6 @@ export class World {
     this.engines.update(f)
     this.wake.update(f,flight.history,pixels,this.quality)
     this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course)
-    this.lens.render(this.renderer,this.scene,camera,f)
+    this.lens.render(this.renderer,this.scene,camera,f,this.ship)
   }
 }

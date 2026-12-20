@@ -1,5 +1,8 @@
 import * as T from 'three'
+import { clamp } from '../course.ts'
 import type { AirframeState } from '../skimmer.ts'
+import { mount } from './nozzle.ts'
+import type { Paint } from './maps.ts'
 
 const vertexShader = `
   varying vec2 uv0;
@@ -44,13 +47,39 @@ const diffuse = `
 `
 
 const present = `
-  uniform sampler2D frameMap, glow;
-  uniform float shutter;
+  uniform sampler2D frameMap, glow, noiseMap;
+  uniform float shutter, clock, aspect;
+  uniform vec4 port, starboard;
+  uniform vec2 power;
   uniform vec2 vanishing;
   uniform vec3 heightRay;
   varying vec2 uv0;
+
+  // Only the hot boundary of the plume refracts the scene. The metal rim,
+  // white core and controls are outside this mask.
+  vec2 shimmer(vec4 line, float load) {
+    vec2 scale = vec2(aspect,1.);
+    vec2 start = (uv0-line.xy)*scale;
+    vec2 axis = (line.zw-line.xy)*scale;
+    float along = dot(start,axis)/max(.0001,dot(axis,axis));
+    if(along<.051 || along>1.38 || load<.28) return vec2(0.);
+    float side = dot(start,normalize(vec2(-axis.y,axis.x)));
+    float r = abs(side)/(.036+.048*along);
+    if(r>1.44) return vec2(0.);
+    float window = smoothstep(.058,.383,along)*(1.-smoothstep(.691,1.36,along));
+    float weight = smoothstep(.13,.46,r)*(1.-smoothstep(.76,1.4,r));
+    vec2 scroll = vec2(side*3.71+line.x,along*.438-clock*.69);
+    vec2 swirl = textureLod(noiseMap,scroll,1.74).rg-.5;
+    return swirl*window*weight*load*.009/scale;
+  }
+
   void main() {
     vec4 center = texture2D(frameMap,uv0);
+    vec2 uv = uv0;
+    if(center.a<.969 && uv0.y<.56){
+      uv += (shimmer(port,power.x)+shimmer(starboard,power.y))*(1.-smoothstep(.6,.969,center.a));
+      center = textureLod(frameMap,uv,.0);
+    }
     vec3 color = center.rgb;
     // The alpha channel is a coverage mask. The opaque ship and scenery
     // write one, the sea writes zero and the spray lies between the two.
@@ -63,7 +92,7 @@ const present = `
       float weights = 1.41;
       for (int i=0;i<8;i++) {
         float p = (float(i)-3.5+offset*.74)*.125;
-        vec4 tap = textureLod(frameMap,uv0+span*p,0.);
+        vec4 tap = textureLod(frameMap,uv+span*p,0.);
         float weight = (1.-.85*abs(p))*(1.-smoothstep(.42,.987,tap.a));
         sum += weight*tap.rgb;
         weights += weight;
@@ -97,19 +126,26 @@ export class Lens {
   private heightRay = new T.Vector3()
   private dx = new T.Vector2()
   private dy = new T.Vector2()
+  private jetAxis = [new T.Vector4(),new T.Vector4()]
+  private eye = new T.Vector3()
+  private power = new T.Vector2()
+  private aspect = {value:2}
   private shutter = {value:0}
   private bright = screenPass({frameMap:{value:this.frame.texture}},extract)
   private blurX = screenPass({source:{value:this.luminance.texture},direction:{value:this.dx}},diffuse)
   private blurY = screenPass({source:{value:this.horizontal.texture},direction:{value:this.dy}},diffuse)
-  private composite = screenPass({
-    frameMap:{value:this.frame.texture},glow:{value:this.vertical.texture},
-    vanishing:{value:this.vanishing},heightRay:{value:this.heightRay},shutter:this.shutter,
-  },present)
+  private composite: T.ShaderMaterial
   private screen = new T.OrthographicCamera(-1,1,1,-1,0,1)
   private triangle: T.Mesh<T.BufferGeometry,T.ShaderMaterial>
   draws = 0
 
-  constructor() {
+  constructor(paint: Paint) {
+    this.composite = screenPass({
+      frameMap:{value:this.frame.texture},glow:{value:this.vertical.texture},
+      vanishing:{value:this.vanishing},heightRay:{value:this.heightRay},shutter:this.shutter,
+      port:{value:this.jetAxis[0]}, starboard:{value:this.jetAxis[1]},power:{value:this.power},
+      aspect:this.aspect,noiseMap:paint.noiseMap,clock:paint.clock,
+    },present)
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
     this.triangle = new T.Mesh(geometry,this.composite)
@@ -131,7 +167,7 @@ export class Lens {
     this.dy.set(0,1/h)
   }
 
-  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,f:AirframeState) {
+  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,f:AirframeState,ship:T.Object3D) {
     renderer.setRenderTarget(this.frame)
     renderer.render(scene,camera)
     this.draws = renderer.info.render.calls
@@ -141,6 +177,17 @@ export class Lens {
     const m = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements
     this.heightRay.set(m[1]/lens[0],m[5]/lens[5],-m[9])
     this.shutter.value = f.speed*(.0039+.00146*f.boost)/camera.position.y
+    this.power.set(f.left,f.right)
+    this.aspect.value=camera.aspect
+    for(let i=0;i<2;++i) {
+      const flank = i*2-1, axis=this.jetAxis[i]
+      const direction = flank*.015+clamp(f.slip*4,-1,1)*.116
+      this.eye.set(flank*mount.x+direction*.235,mount.y,mount.z).applyMatrix4(ship.matrixWorld).project(camera)
+      axis.set(this.eye.x*.5+.5,this.eye.y*.5+.5,0,0)
+      this.eye.set(flank*mount.x+direction*4.235,mount.y,mount.z+4).applyMatrix4(ship.matrixWorld).project(camera)
+      axis.z=this.eye.x*.5+.5
+      axis.w=this.eye.y*.5+.5
+    }
 
     const pass = (target: T.WebGLRenderTarget|null,mat:T.ShaderMaterial) => {
       this.triangle.material = mat

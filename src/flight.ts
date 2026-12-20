@@ -69,7 +69,8 @@ export class Flight extends Skimmer {
       camLead:p.camLead*roll,camHeight:mix(3.54,p.camHeight,roll),
       pitch:p.pitch*roll-.048*Math.sin(Math.min(t*2.37,Math.PI)),
       boost:p.boost*roll,brake:Math.sin(Math.min(t*2.19,Math.PI))*.65,
-      rpm:mix(.21,p.rpm,drag),left:mix(.151,p.left,roll),right:mix(.151,p.right,roll),
+      rpm:mix(.21,p.rpm,drag),rotorPhase:p.rotorPhase+2.81*t+19*(1-drag),
+      left:mix(.151,p.left,roll),right:mix(.151,p.right,roll),
     }
     this.history.push(next)
     if (this.history.length>150) this.history.shift()

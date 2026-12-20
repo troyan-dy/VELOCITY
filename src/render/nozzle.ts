@@ -7,12 +7,13 @@ export const mount = {x:.824,y:-.049,z:3.015}
 export interface EnginePaint extends Paint {
   power: {value:number}
   spool: {value:number}
+  rotationPhase: {value:number}
   boost: {value:number}
   drift: {value:number}
   flank: {value:number}
 }
 
-const graphite=0, steel=1, flap=2, liner=3, brass=4, fire=5, lip=6, vane=7
+const graphite=0, steel=1, flap=2, liner=3, brass=4, fire=5, lip=6, vane=7, rotor=8
 type Ring = [number, number, number?] // axial position, radius and iris motion
 type Vertex = [number, number, number, number]
 
@@ -68,13 +69,18 @@ export function machineNozzle() {
     shell([-.183,.354],[-.087,.317,.014],lip,mid-.018,mid+.018,1,id)
   }
 
-  // Luminous throat with a real, recessed stator and center cone.
+  // The rotating blades sit behind the stationary vanes. Only the inner
+  // assembly spins, leaving the sleeve and the petals fixed to the mount.
   shell([-.111,.168,.018],[-.127,.155,.014],brass)
   shell([-.127,.155,.014],[-.176,.153],liner)
   shell([-.176,.17],[-.18,.0001],fire)
-  for(let i=0;i<19;++i) {
-    const a = i*Math.PI*2/19
-    shell([-.125,.054],[-.156,.159],vane,a,a+.101,2,i/19,.29)
+  for(let i=0;i<12;++i) {
+    const a=i*Math.PI/6
+    shell([-.151,.051],[-.169,.151],rotor,a,a+.263,4,i/12,-.388)
+  }
+  for(let i=0;i<15;++i) {
+    const a = i*Math.PI*2/15
+    shell([-.125,.054],[-.142,.159],vane,a,a+.087,2,i/15,.224)
   }
   shell([-.166,.058],[-.095,.049],liner)
   shell([-.095,.049],[-.064,.035],steel)
@@ -92,15 +98,23 @@ export function nozzleMaterial(u: EnginePaint) {
     uniforms:{...u}, side:T.DoubleSide,
     vertexShader: `
       attribute vec3 hardware;
-      uniform float power;
+      uniform float power, rotationPhase, flank, drift;
       varying vec3 local, nrm, world;
       varying vec2 surface;
       void main() {
         vec3 p = position;
         float aperture = smoothstep(.12,1.04,power);
         p.xy += normalize(p.xy)*hardware.z*aperture;
+        vec3 axis = normal;
+        if(hardware.x>7.5) {
+          float a = rotationPhase*flank;
+          mat2 turbine = mat2(cos(a),sin(a),-sin(a),cos(a));
+          p.xy = turbine*p.xy;
+          axis.xy = turbine*axis.xy;
+        }
         local = p;
-        nrm = mat3(modelMatrix)*normal;
+        p.x += (.015*flank+.116*drift)*max(0.,p.z+.235);
+        nrm = mat3(modelMatrix)*axis;
         surface = hardware.xy;
         world = (modelMatrix*vec4(p,1.)).xyz;
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
@@ -143,11 +157,17 @@ export function nozzleMaterial(u: EnginePaint) {
         if(zone==2) color=mix(vec3(.045,.056,.075),vec3(.078,.093,.119),id)+reflection*(.23+.23*id);
         if(zone==3) color=vec3(.019,.032,.069)+cyan*(.165+.59*heat)*(.63+id*.43);
         if(zone==4) color=vec3(.215,.118,.053)+reflection*vec3(.89,.617,.348);
-        if(zone==5) {
+        if(zone==5 || zone==8) {
           float turbulence = texture2D(noiseMap,local.xy*1.8-vec2(clock*.266,flank*.275)).g;
           float streak = .49+.51*cos(a*13.+flank*clock*7.7+3.*turbulence);
           float source = .19+turbulence*.34+.13*streak+heat*(.53+spool*.23);
           color = vec3(.009,.623,.913)*source + vec3(.36,.6,.82)*pow(source,3.)*heat;
+          if(zone==8) {
+            // Integrate the fast blades into the light at cruise, avoiding
+            // false reverse rotation at low display frame rates.
+            vec3 moving = vec3(.064,.094,.12)+.347*reflection+cyan*heat*.44;
+            color = mix(moving,color,smoothstep(.327,.576,spool));
+          }
         }
         if(zone==6) color = vec3(.09,.117,.148)+reflection*(.67+id*.69)+vec3(.097,.205,.251)*heat;
         if(zone==7) color = vec3(.042,.083,.122)+reflection*.41+cyan*(.044+heat*.73);

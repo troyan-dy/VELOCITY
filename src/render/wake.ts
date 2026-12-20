@@ -53,6 +53,7 @@ function spray(paint: Paint) {
         float density = (.39+.409*seed.w) * (1.-wash*.861) * (.65+.55*clump);
         density *= smoothstep(.0,.105,t) * (1.-smoothstep(.58,.98,t)) * flow;
         density *= 1.-.57*abs(position.y);
+        density *= 1.+.67*bank*side;
         mist = vec4(mix(vec3(.767,.657,.683),vec3(1.,.875,.852),.612+seed.z*.388), density);
         skew = side*(1.+wash);
       }

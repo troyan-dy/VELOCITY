@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, mix, smooth } from '../course.ts'
-import type { Flight } from '../flight.ts'
+import type { AirframeState } from '../skimmer.ts'
 import type { Paint } from './maps.ts'
 import { mount } from './nozzle.ts'
 import {
@@ -231,7 +231,7 @@ export class Airframe extends T.Group {
     this.add(new T.Mesh(shell.geometry(),this.material))
   }
 
-  update(f: Flight) {
+  update(f: AirframeState) {
     for(const {part,sign,axis} of this.elevons) {
       const turn = clamp(sign*(f.rate*.132+f.bank*.115),-.113,.213)
       const angle = f.brake*.584 + turn*(1-.71*f.brake)

@@ -71,12 +71,12 @@ export class World {
     }
   }
 
-  draw(f: Flight) {
+  draw(flight: Flight, fraction = 1) {
+    const f = flight.sample(fraction)
     this.materials.clock.value = f.time
-    const pose = f.pose
     const a = f.camYaw
-    this.ship.position.set(pose.x,pose.y,pose.z)
-    this.ship.rotation.set(pose.pitch,-pose.yaw,-pose.bank,'YXZ')
+    this.ship.position.set(f.x,f.y,f.z)
+    this.ship.rotation.set(f.pitch,-f.yaw,-f.bank,'YXZ')
     const camera = this.camera
     // Keep the angular width of the craft on 16:9 screens and clear the wingtips.
     const aspect = clamp(camera.aspect,1.29,2.25)
@@ -84,12 +84,12 @@ export class World {
     camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
     camera.updateProjectionMatrix()
     const follow = 11.6 + f.boost*.24
-    camera.position.set(pose.x - Math.sin(a)*follow, f.camHeight, pose.z + Math.cos(a)*follow)
+    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight, f.z + Math.cos(a)*follow)
     camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
     this.ship.update(f)
     this.engines.update(f)
-    this.wake.update(f,pixels,this.quality)
+    this.wake.update(f,flight.history,pixels,this.quality)
     this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course,f.speed)
     this.renderer.render(this.scene,camera)
   }

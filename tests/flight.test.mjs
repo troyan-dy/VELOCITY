@@ -118,3 +118,37 @@ test('pause is inert and restart reproduces the approach with no prior history',
   fly(f,3.1)
   assert.deepEqual(f.pose,pose)
 })
+
+test('sampling between physics ticks moves the image without altering the flight', () => {
+  const f = fly(flight(),2.46)
+  fly(f,.28,1,true)
+  const prior = f.history.at(-2), current = f.pose
+  const p = f.sample(.33)
+  close(p.x,prior.x+(current.x-prior.x)*.33)
+  close(p.camYaw,prior.camYaw+(current.camYaw-prior.camYaw)*.33)
+  close(p.right,prior.right+(current.right-prior.right)*.33)
+  assert.deepEqual(f.pose,current)
+  assert.ok(p.left>p.right)
+})
+
+test('braked full lock can turn around away from the course with no scripted return', () => {
+  const f = fly(flight(),2.43,1,false,true)
+  assert.ok(f.z>0 && f.yaw>Math.PI && f.next===0)
+  assert.equal(f.hits+f.misses,0)
+  fly(f,1.56,1,false,true)
+  assert.ok(f.yaw>5.85 && f.x>-12)
+  assert.equal(f.next,0)
+})
+
+test('crossing the extension of a gate far out at sea does not advance the race', () => {
+  const f = flight()
+  f.x = -310
+  f.z = -214
+  f.speed = cruise
+  fly(f,.5)
+  assert.equal(f.next,0)
+  f.returnToRace()
+  fly(f,.24)
+  assert.ok(f.s < gates[0].s-80)
+  assert.equal(f.next,0)
+})

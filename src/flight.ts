@@ -1,6 +1,6 @@
 import { at, bearing, clamp, contact, gates, locate, mix, plane } from './course.ts'
-import { Skimmer, step } from './skimmer.ts'
-import type { Input, Pose } from './skimmer.ts'
+import { interpolate, Skimmer, step } from './skimmer.ts'
+import type { AirframeState, Input } from './skimmer.ts'
 
 export { step, cruise, topSpeed } from './skimmer.ts'
 export type { Input, Pose } from './skimmer.ts'
@@ -26,12 +26,18 @@ export class Flight extends Skimmer {
   recovery = 0
   notice: Cue | null = null
   noticeAt = -2
-  history: Pose[] = []
+  history: AirframeState[] = []
   onCue?: (event: Cue) => void
   private exhausted = false
   private interrupted = false
 
   get total() { return this.time + this.misses * penalty }
+
+  sample(fraction: number) {
+    const n = this.history.length
+    if(n<2 || fraction>=1 || this.interrupted) return this.pose
+    return interpolate(this.history[n-2],this.history[n-1],fraction)
+  }
 
   start() {
     const eventHandler = this.onCue

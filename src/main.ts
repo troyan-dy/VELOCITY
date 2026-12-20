@@ -12,13 +12,13 @@ function boot() {
   const f = new Flight()
   const keys = new Set<string>()
   const frames: number[] = []
-  let accumulator = 0, last = performance.now()
+  let accumulator = 0, last = performance.now(), lastFrame = last
   sound.muted = read('velocity.mute') === 'yes'
   soundIcon(sound.muted)
   f.onCue = event => sound.cue(event)
 
-  function draw() {
-    world.draw(f)
+  function draw(fraction = 1) {
+    world.draw(f,fraction)
     dashboard(f)
     sound.update(f)
   }
@@ -27,7 +27,7 @@ function boot() {
     keys.clear()
     screens(f)
     draw()
-    last = performance.now()
+    last = lastFrame = performance.now()
     accumulator = 0
   }
 
@@ -74,22 +74,30 @@ function boot() {
       keys.clear()
       screens(f)
     }
-    draw()
+    if (stepped || f.phase==='finished') draw()
+  }
+
+  // Integrate up to each key transition using the old state. A short
+  // correction no longer disappears between slow presentation frames.
+  function advanceTo(now: number) {
+    if (stepped || f.phase!=='flying' || now<=last) return
+    accumulator += Math.min(.25,(now-last)/1000)
+    last = now
+    const ticks = Math.floor(accumulator / step)
+    accumulator -= step*ticks
+    if(ticks>0) simulate(ticks)
   }
 
   function animate(now: number) {
-    const elapsed = Math.max(0,(now-last)/1000)
-    const delta = Math.min(.25, elapsed)
-    last = now
+    const elapsed = Math.max(0,(now-lastFrame)/1000)
+    lastFrame = now
     if (f.phase === 'flying') {
-      accumulator += delta
-      const ticks = Math.floor(accumulator / step)
-      accumulator -= step * ticks
-      if (f.time > 1 && delta > 0) {
-        world.sampleFrame(delta)
+      if (f.time > 1 && elapsed > 0) {
+        world.sampleFrame(elapsed)
         if(params.has('metrics')) frames.push(elapsed*1000)
       }
-      simulate(ticks)
+      advanceTo(now)
+      if(f.phase==='flying') draw(accumulator/step)
     }
     requestAnimationFrame(animate)
   }
@@ -115,6 +123,7 @@ function boot() {
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (actions.includes(e.code)) {
+      if (!e.repeat) advanceTo(performance.now())
       if(f.phase === 'flying' && !e.repeat) keys.add(e.code)
       e.preventDefault()
       return
@@ -136,7 +145,10 @@ function boot() {
       primary()
     }
   })
-  window.addEventListener('keyup', e => keys.delete(e.code))
+  window.addEventListener('keyup', e => {
+    if (keys.has(e.code)) advanceTo(performance.now())
+    keys.delete(e.code)
+  })
   window.addEventListener('blur',pause)
   document.addEventListener('visibilitychange',() => {if (document.hidden) pause()})
   window.addEventListener('resize',()=>{world.resize();draw()})

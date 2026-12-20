@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, mix, random } from '../course.ts'
-import type { Flight, Pose } from '../flight.ts'
+import type { AirframeState, Pose } from '../skimmer.ts'
 import type { Paint } from './maps.ts'
 
 function spray(paint: Paint) {
@@ -127,9 +127,9 @@ export class Wake {
     this.foam = spray(paint)
     this.group.add(froth(this.foam,-1),froth(this.foam,1),this.foam.points)
   }
-  update(flight: Flight, pixels: number, quality: number) {
+  update(flight: AirframeState, history: Pose[], pixels: number, quality: number) {
     const {points,uniforms:u,count} = this.foam
-    const pose = flight.pose, history = flight.history
+    const pose = flight
     const samples: Pose[] = [pose]
     const length = [0]
     for (let i = history.length - 2; i >= 0; --i) {

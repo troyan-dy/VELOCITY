@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp } from '../course.ts'
-import type { Flight } from '../flight.ts'
+import type { AirframeState } from '../skimmer.ts'
 import type { Paint } from './maps.ts'
 import { machineNozzle, mount, nozzleMaterial } from './nozzle.ts'
 import type { EnginePaint } from './nozzle.ts'
@@ -105,9 +105,9 @@ export class Propulsion {
     }
   }
 
-  update(f: Flight) {
+  update(f: AirframeState) {
     for (const [i,u] of this.settings.entries()) {
-      u.power.value = f.thrust(u.flank.value)
+      u.power.value = u.flank.value<0 ? f.left : f.right
       u.spool.value = f.rpm
       u.boost.value = f.boost
       u.drift.value = clamp(f.slip*4,-1,1)

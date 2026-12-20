@@ -10,6 +10,22 @@ export interface Pose {
   x: number; y: number; z: number
   yaw: number; bank: number; pitch: number; time: number
 }
+export interface AirframeState extends Pose {
+  camHeight: number; camYaw: number; camRoll: number
+  course: number; speed: number; rate: number; slip: number; travel: number
+  boost: number; brake: number; rpm: number; left: number; right: number
+}
+
+export function interpolate(a: AirframeState, b: AirframeState, fraction: number) {
+  if (fraction>=1 || b.time-a.time>step*1.5) return b
+  // Headings are integrated continuously, so crossing north or south does
+  // not introduce a discontinuity when the camera samples between two ticks.
+  const result = {...b}
+  for (const key of Object.keys(b) as (keyof AirframeState)[]) {
+    result[key] = mix(a[key],b[key],fraction)
+  }
+  return result
+}
 
 // Match the large waves in the sea vertex shader. Fine capillary ripples
 // affect reflection only and do not shake the vehicle.
@@ -55,8 +71,13 @@ export class Skimmer {
     const balance = clamp(this.rate*.73 + this.rollSpeed*.044,-1,1)
     return clamp(this.power*(1-flank*.165*balance),0,1.08)
   }
-  get pose(): Pose {
-    return {x:this.x, y:this.height, z:this.z, yaw:this.yaw, bank:this.bank, pitch:this.pitch, time:this.time}
+  get pose(): AirframeState {
+    return {
+      x:this.x, y:this.height, z:this.z, yaw:this.yaw, bank:this.bank, pitch:this.pitch, time:this.time,
+      speed:this.speed, course:this.course, rate:this.rate, travel:this.travel, slip:this.slip,
+      camYaw:this.camYaw, camHeight:this.camHeight, camRoll:this.camRoll,
+      boost:this.boost, brake:this.brake, rpm:this.rpm, left:this.thrust(-1), right:this.thrust(1),
+    }
   }
 
   protected place(x: number, z: number, yaw: number, speed: number) {
@@ -83,16 +104,19 @@ export class Skimmer {
     const axis = clamp(input.axis,-1,1)
     this.held = axis && this.steering === axis ? this.held+dt : 0
     this.steering = axis
-    const lock = .345 + .655*smooth((this.held-.075)/.285)
-    const authority = (1.32 - this.boost*.115 + this.brake*.29) * mix(.65,1,clamp(this.speed/31))
+    // At boost a tap still changes the heading by about the same amount.
+    // Sustained input gets extra authority to keep the turning radius usable.
+    const tap = .345 - this.boost*.068
+    const lock = mix(tap,1,smooth((this.held-.075)/(.285+this.boost*.043)))
+    const authority = (1.32 + this.boost*.279 + this.brake*.29) * mix(.65,1,clamp(this.speed/31))
     const desired = axis * lock * authority
-    const response = !axis ? 14.3 : this.rate*axis < 0 ? 18 : 12.35
+    const response = this.rate*axis<0 ? 18 : (!axis ? 14.3 : 12.35) + this.boost*1.53
     this.rate = damp(this.rate,desired,response,dt)
     this.yaw += this.rate*dt
 
     // Momentum initially carries the ship along its previous heading. When
     // the pilot lets go, the hull holds its heading and the drift washes out.
-    const grip = 6.3 + this.brake*1.84 - this.boost*.67
+    const grip = 6.3 + this.brake*1.84 + this.boost*3.153
     const lastDirection = this.course
     this.course += this.slip*(1-Math.exp(-grip*dt))
     const loaded = Math.min(1,Math.abs(this.slip)*4.7)
@@ -128,7 +152,8 @@ export class Skimmer {
     const tip = 3.375*Math.sin(b) + .353*Math.cos(b) + 3.31*Math.sin(this.pitch)
     this.height = Math.max(this.height,tip+.245)
     this.camHeight = damp(this.camHeight,3.54+(this.height-1.09)*.65,7,dt)
-    this.camYaw += angle(this.course+this.slip*.41+this.rate*.065-this.camYaw)*(1-Math.exp(-10*dt))
+    const look = this.course + this.slip*(.41+.016*this.boost)+this.rate*.065
+    this.camYaw += angle(look-this.camYaw)*(1-Math.exp(-10*dt))
     this.camRoll = damp(this.camRoll,this.bank*.114,5.9,dt)
   }
 }

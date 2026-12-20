@@ -160,6 +160,18 @@ try {
   await other.close()
   await page.keyboard.up('ArrowLeft')
   check('background pause',(await state()).phase==='paused')
+  await key('r')
+  await page.keyboard.down('ArrowDown')
+  await page.keyboard.down('ArrowRight')
+  await advance(24)
+  await shot('backward')
+  s = await state()
+  check('free 180 degree turn',s.yaw>Math.PI && s.z>0 && s.hits===0 && s.next===0,s)
+  await advance(18)
+  await page.keyboard.up('ArrowRight')
+  await page.keyboard.up('ArrowDown')
+  s = await state()
+  check('full circle without a forced correction',s.yaw>Math.PI*2 && s.hits===0 && s.next===0,s)
   async function runRace(record=false) {
     let held = ''
     const shots = [[1150,'boost'],[2600,'slalom'],[6300,'finish-line']]

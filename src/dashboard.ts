@@ -1,4 +1,4 @@
-import { angle, bearing, clamp, gates } from './course.ts'
+import { angle, bearing, clamp, gates, plane } from './course.ts'
 import { formatTime, penalty } from './flight.ts'
 import type { Flight } from './flight.ts'
 
@@ -100,11 +100,15 @@ export function dashboard(f: Flight) {
   flash.style.opacity = String(returning ? clamp(1.05-Math.abs(age-.19)*5.35) :
     clamp(1-age/.31) * (warning ? .63 : .43))
 
-  const relative = angle(bearing(dx,dz)-f.camYaw)
+  const relative = angle(bearing(dx,dz)-f.camYaw-f.rate*.041)
   const far = Math.abs(f.side)>94 || distance>306 || Math.abs(relative)>1.9
   $('#recover').hidden = !far || returning && age<.5
   const guide = Math.abs(relative)-Math.atan2(gate.radius,distance)
-  arrow.hidden = guide < .36 || returning && age<.39
+  const aperture = plane(gate,f.x,f.z)
+  const endHeading = angle(f.course-gate.yaw)
+  const projected = aperture.right-aperture.forward*Math.tan(endHeading)
+  const onCourse = Math.abs(endHeading)<Math.PI*.48 && Math.abs(projected)<gate.radius-.6
+  arrow.hidden = guide < .36 || onCourse || distance<gate.radius || returning && age<.39
   if (!arrow.hidden) {
     $('#arrow span').textContent = relative > 0 ? '›' : '‹'
     $('#arrow small').textContent = Math.round(distance)+' м'

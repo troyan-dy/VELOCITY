@@ -1,0 +1,45 @@
+{
+  "last": {
+    "phase": "finished",
+    "time": 61.66489798753231,
+    "s": 6430,
+    "side": 0.3838261872603133,
+    "lateral": -1.256332358226951,
+    "bank": -0.050218392791586165,
+    "x": 189.9634217082631,
+    "y": 1.1483884579456596,
+    "z": -5974.35482562921,
+    "yaw": 0.14909134398875695,
+    "course": 0.15855454448556341,
+    "rate": -0.02384154576820568,
+    "pitch": 0.018868223318225838,
+    "brake": 1.0365443884081114e-118,
+    "next": 36,
+    "speed": 132.76175539769338,
+    "energy": 1,
+    "centered": 36,
+    "misses": 0,
+    "hits": 0,
+    "total": 61.66489798753231,
+    "notice": "finish",
+    "sound": {
+      "state": "running",
+      "engines": 2,
+      "voices": 0,
+      "muted": false
+    },
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4070 Ti (0x00002782) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1600,
+      800
+    ],
+    "quality": 1,
+    "drawCalls": 17,
+    "frames": 0,
+    "fps": null
+  },
+  "fps": 60,
+  "width": 1600,
+  "height": 800,
+  "faults": []
+}

@@ -133,8 +133,12 @@ try {
   await advance(11)
   const cdp = await ctx.newCDPSession(page)
   await page.keyboard.down('ArrowLeft')
-  await cdp.send('Page.setWebLifecycleState',{state:'frozen'})
-  await cdp.send('Page.setWebLifecycleState',{state:'active'})
+  // Headless Chrome emulates focus even while another tab is in front.
+  await cdp.send('Emulation.setFocusEmulationEnabled',{enabled:false})
+  const other = await ctx.newPage()
+  await other.bringToFront()
+  await page.bringToFront()
+  await other.close()
   await page.keyboard.up('ArrowLeft')
   check('background pause',(await state()).phase==='paused')
   await key('r')
@@ -208,6 +212,6 @@ try {
   server.close()
   check('no browser errors',report.faults.length===0,report.faults)
   await writeFile(dir+'/report.json',JSON.stringify(report,null,2))
-  if(report.warnings.length) console.log(report.warnings)
+  if(report.warnings.length) console.log([...new Set(report.warnings)].slice(0,6))
   if(Object.values(report.tests).includes(false)) process.exitCode = 1
 }

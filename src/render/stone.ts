@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mix, random, slabs } from '../course.ts'
 import type { Slab } from '../course.ts'
 import type { Paint } from './maps.ts'
+import { atmosphere } from './sky.ts'
 
 interface Batch {
   pos: number[]
@@ -30,7 +31,7 @@ function append(batch: Batch, slab: Slab) {
   }
   function point(u: number, v: number, t: number, along: number, edge: number): Corner {
     const top = h + sx * u + sz * v
-    const rise = t * top
+    const rise = t * top + (y > 0 ? (1 - t) * (v * .33 - u * .59) : 0)
     return [x + c * u + s * v + rise * lean, y + rise, z + c * v - s * u + rise * pitch,
       along, rise, edge]
   }
@@ -85,8 +86,7 @@ export function makeStones(paint: Paint) {
       }
     `,
     fragmentShader: `
-      uniform sampler2D noiseMap;
-      uniform vec3 sunDir;
+      ${atmosphere}
       varying vec3 world, nrm;
       varying vec4 data;
       float hash(vec2 p) {
@@ -112,35 +112,38 @@ export function makeStones(paint: Paint) {
         float e = min(grid.x,grid.y);
         float line = 1.-smoothstep(.004, .011+.25*fwidth(e),e);
         float lip = smoothstep(.003,.012,e)*(1.-smoothstep(.014,.022,e));
-        float vein = smoothstep(.038,.0 + .077, abs(mass.r-.305)+.014*grit.r);
+        float vein = smoothstep(.038,.077, abs(mass.r-.305)+.014*grit.r);
         float layer = hash(vec2(floor(st.y*1.24),data.w));
         float crust = .36*mass.r + .38*rust.g + .32*grit.r + .17*grit.g + .1*layer;
         float pits = smoothstep(.51,.89,crust + .21*b);
         float patina = smoothstep(.38,.72,mass.g*.6 + rust.r*.4);
-        float shine = dot(n,sunDir) + (crust-.67) * .32;
-        float light = smoothstep(-.045,.48,shine);
+        float shine = dot(n,sunDir) + (crust-.67)*.33 + .07*(mass.g-.5);
+        float light = smoothstep(-.107,.555,shine);
         float edge = exp(-2.2*data.z);
-        vec3 shadow = vec3(.061,.108,.133) + vec3(.04,.023,.024)*b;
+        vec3 shadow = vec3(.071,.121,.147) + vec3(.032,.025,.018)*b;
         shadow += vec3(.042,.044,.036) * (crust-.55)*1.6;
         shadow += vec3(.032,.025,.018) * (pits*patina + lip);
         float polish = pow(max(0.,dot(reflect(-v,n),sunDir)),8.);
-        float rough = clamp(1.34*crust + .29*b + .21*patina - .47,0.,1.4);
-        vec3 lit = mix(vec3(.172,.092,.093),vec3(.927,.352,.163), rough);
-        lit += vec3(.49,.327,.16) * pow(pits,3.) * (.36+patina+polish);
+        float rough = clamp(1.07*crust + .25*b + .22*patina - .39,0.,1.25);
+        vec3 lit = mix(vec3(.172,.092,.093),vec3(.943,.379,.223), rough);
+        lit += vec3(.46,.305,.16) * pow(pits,3.) * (.26+patina+polish);
         lit += vec3(.24,.134,.07) * lip;
         vec3 col = mix(shadow, lit, light);
         col *= (.74+.26*vein) * (1.-.78*line) * (.8+.2*smoothstep(.15,.55,crust));
         col += vec3(.35,.168,.061) * edge * (.11+.77*light) * (.25+grit.r);
-        col += vec3(.135,.057,.032) * smoothstep(.84,1.,crust + .16*b);
+        col += vec3(.087,.043,.027) * smoothstep(.84,1.,crust + .16*b);
+        col += vec3(.31,.142,.046)*smoothstep(.77,1.04,crust + .113*mass.r)*
+               smoothstep(-.095,.197,shine)*(.26+.74*grit.b);
 
         float warm = pow(max(dot(-v,sunDir),0.),6.);
-        float haze = 1. - exp(-pow(max(dist - 62.,0.)*.00413,1.14));
+        float haze = 1. - exp(-pow(max(dist - 82.,0.)*.00423,1.14));
         vec3 air = mix(vec3(.634,.405,.479),vec3(.949,.492,.451),warm);
-        float mist = exp(-max(0.,world.y)*.238) * smoothstep(25.,245.,dist);
+        float mist = exp(-max(0.,world.y)*.116) * smoothstep(52.,227.,dist);
         col = mix(col, air, haze*.94);
         col = mix(col, vec3(.953,.521,.488),mist*.48);
-        float dissolve = smoothstep(690.,1140.,dist);
-        col = mix(col,air + vec3(.034,.024,.016),dissolve);
+        float dissolve = smoothstep(440.,775.,dist);
+        if (dissolve >= 1.) discard;
+        if (dissolve > 0.) col = mix(col,atmosphere(-v),dissolve);
         gl_FragColor = vec4(col,1.);
       }
     `,

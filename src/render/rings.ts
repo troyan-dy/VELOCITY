@@ -45,9 +45,9 @@ export function makeRings(paint: Paint) {
           float foot = smoothstep(.405,.50,abs(st.x-.5));
           float power = .93 + .23*foot + .037*sin(clock*4. + st.x*12.);
           float visibility = 1.-smoothstep(148.,630.,dist)*.89;
-          float fade = 1.-smoothstep(480.,790.,dist);
+          float fade = 1.-smoothstep(391.,522.,dist);
           vec3 beam = vec3(1.,1.,.724);
-          vec3 color = vec3(1.,.325,.041);
+          vec3 color = vec3(1.,.438,.031);
           if(checker){
             float blocks = step(.5, fract(st.x * 36.));
             beam = mix(vec3(.051,.604,.785), vec3(.96,1.,1.), blocks);

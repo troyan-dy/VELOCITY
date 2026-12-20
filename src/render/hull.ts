@@ -4,9 +4,9 @@ import type { Paint } from './maps.ts'
 
 type V = [number, number, number]
 type Finish = [number, number, number, number]
-const porcelain: Finish = [.985, .872, .814, .44]
-const red: Finish = [.89, .087, .055, .39]
-const vermilion: Finish = [1, .216, .084, .32]
+const porcelain: Finish = [.967, .857, .811, .44]
+const red: Finish = [.765, .063, .056, .44]
+const vermilion: Finish = [.96, .161, .056, .38]
 const carbon: Finish = [.068, .075, .096, .69]
 const shadow: Finish = [.026, .021, .034, .9]
 const titanium: Finish = [.222, .231, .244, .26]
@@ -73,7 +73,7 @@ function spine(mesh: Hull, sign: number) {
   const stations = [
     [-4.62,.075,.274,.14], [-4.09,.131,.362,.12], [-2.84,.177,.383,.017],
     [-2.06,.199,.394,-.04], [-.13,.263,.421,-.111],
-    [1.73,.311,.392,-.131], [2.91,.355,.329,-.089],
+    [1.73,.311,.392,-.084], [2.78,.342,.314,-.016],
   ]
   function contour([z,w,h,b]: number[]): V[] {
     return [[0,h+.012,z],[w*.32*sign,h,z],[w*.45*sign,h-.029,z],[w*sign,b,z],
@@ -88,8 +88,9 @@ function spine(mesh: Hull, sign: number) {
     }
   }
   const end = contour(stations[stations.length-1])
-  for (let j = 0; j < end.length-1; j++) mesh.tri(end[j],end[j+1],[0,.12,2.911],carbon)
-  mesh.quad([0,-.071,2.914],[sign*.195,-.036,2.914],[sign*.149,.069,2.92],[0,.076,2.92],titanium)
+  for (let j = 0; j < end.length-1; j++) mesh.tri(end[j],end[j+1],[0,.12,2.781],carbon)
+  mesh.quad([0,-.027,2.79],[sign*.195,-.006,2.79],[sign*.149,.076,2.79],[0,.086,2.79],titanium)
+  mesh.quad([0,.076,2.79],[sign*.154,.062,2.79],[sign*.145,.085,2.794],[0,.093,2.794],alloy)
 
   // Recessed tinted deck, longitudinal cooling vanes, small white delta fins.
   const a: V = [sign*.106,.213,-3.96], b: V = [sign*.37,.194,-3.7]
@@ -109,8 +110,8 @@ function spine(mesh: Hull, sign: number) {
 
 function turbine(mesh: Hull, sign: number) {
   mesh.lathe(sign*.824,-.049,[
-    [-2.54,.079,shadow],[-1.28,.315,rib],[.61,.451,carbon],
-    [2.14,.453,carbon],[2.43,.395,shadow],[2.73,.348,rib],
+    [-2.54,.079,shadow],[-1.28,.281,rib],[.61,.356,carbon],
+    [2.14,.353,carbon],[2.43,.352,shadow],[2.73,.348,rib],
     [2.79,.337,titanium],[2.83,.34,carbon],[2.965,.324,carbon],
     [3.012,.309,titanium],[3.031,.277,alloy],[3.031,.261,shadow],
     [3.009,.251,rib],[3.006,.238,titanium],[2.95,.208,shadow],
@@ -118,10 +119,10 @@ function turbine(mesh: Hull, sign: number) {
   ])
   const sections = [
     [-1.57,.20,.307,.65,.87,.146,1.172,.02],
-    [-.49,.231,.394,.69,1.01,.31,1.345,.077],
-    [1.19,.291,.432,.689,1.15,.326,1.541,.135],
-    [2.29,.336,.415,.68,1.19,.326,1.661,.166],
-    [2.73,.365,.391,.654,1.08,.329,1.588,.124],
+    [-.49,.231,.39,.69,1.01,.31,1.345,.094],
+    [1.19,.291,.399,.689,1.15,.307,1.541,.135],
+    [2.29,.336,.383,.68,1.19,.313,1.661,.148],
+    [2.71,.365,.369,.654,1.08,.306,1.588,.147],
   ]
   function points([z,inner,top,middle,outer,ridge,edge,bottom]: number[]): V[] {
     return [[sign*inner,.002,z],[sign*middle,top,z],[sign*outer,ridge,z-.095],
@@ -149,14 +150,14 @@ function wing(mesh: Hull, sign: number) {
     [.98, -2.01,.153, 2.32,.128,.26,.162],
     [1.39,-1.08,.137,2.265,.184,.259,.142],
     [1.645,-.21,.09,2.169,.151,.208,.114],
-    [2.37,1.031,-.052,2.641,.003,.106,.101],
-    [2.957,2.029,-.158,3.017,-.163,-.045,.074],
-    [3.461,3.39,-.339,3.408,-.352,-.343,.012],
+    [2.37,1.031,-.052,2.596,.033,.106,.081],
+    [2.957,2.029,-.158,2.931,-.119,-.045,.047],
+    [3.375,3.30,-.349,3.309,-.353,-.347,.003],
   ]
   const cross = ([x,z0,y0,z1,y1,h,t]: number[]): V[] => [
-    [sign*x,y0,z0],[sign*x,h-.024,mix(z0,z1,.232)],
+    [sign*x,y0,z0],[sign*x,h-.17*t,mix(z0,z1,.232)],
     [sign*x,h,mix(z0,z1,.32)],[sign*x,y1,z1],
-    [sign*x,y1-t,z1-.048],[sign*x,h-t-.068,mix(z0,z1,.36)],
+    [sign*x,y1-t,z1-.34*t],[sign*x,h-1.42*t,mix(z0,z1,.36)],
   ]
   for (let i = 1; i < stations.length; ++i) {
     const a = cross(stations[i-1]), b = cross(stations[i])
@@ -166,7 +167,7 @@ function wing(mesh: Hull, sign: number) {
       if (j >= 3) continue
       const color = j === 0 && i < 3 ? red :
               j === 1 && i === 2 ? vermilion : j === 2 && sign > 0 && i < 5 ? red : porcelain
-      mesh.plate([a[j],b[j],b[k],a[k]],color,.013,.008)
+      mesh.plate([a[j],b[j],b[k],a[k]],color,i === 5 ? .003 : .012,.006)
     }
   }
   mesh.plate([[sign*.963,.155,-2.059],[sign*1.31,.284,-.261],[sign*1.626,.158,-.075]],red,.014)
@@ -208,19 +209,19 @@ export function makeHull(paint: Paint) {
         float direct = max(0.,dot(n,sunDir));
         float spec = max(0.,dot(r,sunDir));
         float fresnel = pow(1.-abs(dot(n,view)),3.);
-        vec3 light = mix(vec3(.296,.344,.426), vec3(.976,.824,.816),sky);
+        vec3 light = mix(vec3(.293,.327,.418), vec3(.944,.826,.824),sky);
         light += vec3(.64,.354,.192)*direct;
         float metal = 1.-coat.w;
         vec3 env = mix(vec3(.013,.083,.101),vec3(.454,.171,.129), smoothstep(-.2,.3,r.y));
         vec3 col = coat.rgb * light;
         col += env * (.093 + .42*fresnel)*metal;
-        col += vec3(1.,.616,.342) * pow(spec,9.) * (.31+fresnel)*metal;
+        col += vec3(1.,.616,.342) * pow(spec,9.) * (.18+.65*fresnel)*metal;
         col += vec3(1.,.831,.583) * pow(spec,51.+metal*183.) * (1.38+fresnel)*metal;
         col += vec3(.96,.72,.56) * pow(spec,248.) * metal*.86;
         float gap = smoothstep(.008,.137,abs(abs(local.x)-.336));
         col *= mix(.64+.36*gap,1.,smoothstep(.15,.43,local.y));
         float nozzle = distance(vec2(abs(local.x),local.y),vec2(.824,-.049));
-        col += vec3(.003,.396,.578)*exp(-nozzle*4.)*smoothstep(2.4,3.04,local.z);
+        col += vec3(.003,.287,.419)*exp(-nozzle*4.)*smoothstep(2.4,3.04,local.z);
         col += .021*(texture2D(noiseMap,local.xz*.87).g-.5);
         gl_FragColor = vec4(col,1.);
       }

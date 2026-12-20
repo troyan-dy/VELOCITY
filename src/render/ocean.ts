@@ -78,11 +78,11 @@ export class Ocean {
           vec3 wave = slopes(p);
           vec3 n = normalize(vec3(-wave.x-swell.x, 1., -wave.y-swell.y));
           vec3 ray = reflect(dir,n);
-          vec3 flat = vec3(dir.x,-dir.y,dir.z);
+          vec3 mirrorRay = vec3(dir.x,-dir.y,dir.z);
           float angle = clamp(-dir.y,0.,1.);
           float grazing = pow(1.-angle, 4.2);
           // Keep the grazing facets inside the reflected hemisphere at the horizon.
-          vec3 reflected = mix(flat,ray, chop);
+          vec3 reflected = mix(mirrorRay,ray, chop);
           reflected.y = max(.001, abs(reflected.y));
           vec4 clip = mirrorVP * vec4(reflected,0.);
           vec2 uv = clamp(clip.xy/clip.w*.5+.5, .001,.999);
@@ -106,11 +106,11 @@ export class Ocean {
           vec3 halfV = normalize(sunDir - dir);
           float spark = max(0.,dot(n,halfV));
           float glint = pow(spark, 560.)*1.45 + pow(spark, 154.)*.48;
-          float haze = pow(max(dot(flat, sunDir),0.),65.);
+          float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
           float visibility = smoothstep(.31,.73,refl.r);
           surf += vec3(1.,.51,.185)*(glint + haze*.142) * visibility;
           surf += vec3(.97,.65,.31) * pow(spark,1370.) * 2. * visibility;
-          surf += vec3(.094,.034,.002) * pow(max(dot(flat,sunDir),0.),11.)*sky;
+          surf += vec3(.094,.034,.002) * pow(max(dot(mirrorRay,sunDir),0.),11.)*sky;
           float farFog = smoothstep(76.,740.,dist);
           surf = mix(surf,vec3(.898,.531,.512),farFog*.91);
           return surf;

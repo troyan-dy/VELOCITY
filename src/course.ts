@@ -41,7 +41,7 @@ export function at(s: number, side = 0) {
 }
 
 export const gates = [
-  [229, -9.6, 19.8], [424, 6, 20.5], [626, 9, 20], [807, -6, 18],
+  [229, -9.6, 19.8], [424, -2.5, 20.5], [626, 9, 18.7], [807, -6, 18],
   [983, -11, 17], [1195, -4, 17], [1440, 9, 17], [1660, 14, 16],
   [1885, 2, 17], [2050, -12, 17], [2210, -17, 16], [2395, -7, 17],
   [2560, 5, 16], [2720, 15, 16], [2900, 9, 16], [3075, 1, 16],
@@ -63,14 +63,14 @@ function stone(x: number, z: number, w: number, d: number, h: number, yaw: numbe
 }
 
 // Framing stones in the approach channel. Positive lean tips a slab east.
-stone(-74, -259, 32, 38, 122, 0.12, 0.39, -0.04)
-stone(-91, -379, 31, 32, 115, -0.22, 0.31, 0.04)
-stone(149, -312, 26, 28, 79, -0.37, -0.41, 0.03)
-stone(-38, -534, 18, 19, 88, 0.15, 0.28)
+stone(-74, -259, 28, 38, 122, 0.09, 0.447, -0.04)
+stone(-84, -394, 26, 24, 96, -0.22, 0.31, 0.04)
+stone(154, -325, 17, 33, 66, -0.415, -0.46, 0.04)
+stone(-38, -534, 14, 14, 64, 0.15, 0.28, 0, 12)
 stone(12, -593, 37, 45, 50, -0.58, 0.71)
 stone(214, -465, 22, 23, 63, 0.17, 0.47)
-stone(-5, -302, 20, 22, 79, -0.58, 0.28, 0.07, 32)
-stone(-51, -644, 12, 12, 74, -0.22, 0.29, -0.04, 25)
+stone(6, -302, 14, 15, 79, 0.17, 0.28, 0.07, 49)
+stone(-50, -644, 12, 12, 43, -0.22, 0.29, -0.04)
 stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 12)
 
 const rng = random(1317)
@@ -89,7 +89,9 @@ for (const sign of [-1, 1]) {
     const offset = (narrow ? 32 : 43) + 0.51 * Math.hypot(w, d) + rng() * (narrow ? 22 : 66)
     const p = at(s, sign * offset)
     if (!clear(p.x, p.z, 29 + Math.hypot(w, d) * 0.5)) continue
-    const h = 29 + rng() * 109
+    // Keep an open skyline through the first arc. The towers grow taller
+    // on either side of the straight, framing the approach to the chicane.
+    const h = (29 + rng() * 109) * mix(.37,1,smooth((s-785)/385))
     stone(p.x, p.z, w, d, h, rng() * 1.8 - 0.9, -sign * (0.13 + rng() * 0.46), rng() * 0.35 - 0.15)
     if (rng() < 0.39) {
       const satellite = at(s + 26, sign * (offset + 18))
@@ -97,7 +99,7 @@ for (const sign of [-1, 1]) {
     }
   }
 
-  for (let s = 700; s < finish + 260; s += 43 + rng() * 85) {
+  for (let s = 1080; s < finish + 260; s += 63 + rng() * 99) {
     const p = at(s, sign * (145 + rng() * 470))
     if (!clear(p.x, p.z, 119)) continue
     stone(p.x, p.z, 14 + 63 * rng(), 26 + 32 * rng(), 14 + 126 * rng(),

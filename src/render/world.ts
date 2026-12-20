@@ -1,0 +1,92 @@
+import * as T from 'three'
+import { at, clamp } from '../course.ts'
+import type { Flight } from '../flight.ts'
+import { makeHull } from './hull.ts'
+import { paint } from './maps.ts'
+import { Ocean } from './ocean.ts'
+import { makeRings } from './rings.ts'
+import { makeSky } from './sky.ts'
+import { makeStones } from './stone.ts'
+import { Wake } from './wake.ts'
+
+export class World {
+  private renderer: T.WebGLRenderer
+  private scene = new T.Scene()
+  private camera = new T.PerspectiveCamera(58,2,.095,2100)
+  private materials = paint()
+  private ship = makeHull(this.materials)
+  private wake = new Wake(this.materials)
+  private ocean = new Ocean(this.materials)
+  private height = 0
+  private quality = 1
+  private slow = 0
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new T.WebGLRenderer({
+      canvas, antialias:true, alpha:false, powerPreference:'high-performance',
+    })
+    this.renderer.setClearColor(0xe88781)
+    this.scene.add(makeSky(this.materials),makeStones(this.materials),makeRings(this.materials))
+    this.ship.add(this.wake.emitters)
+    // Only the environment goes into the mirror. Both passes share the same scene.
+    for (const part of [this.ship,this.wake.group,this.ocean.mesh]) {
+      part.traverse(child => child.layers.set(1))
+      this.scene.add(part)
+    }
+    this.camera.layers.enable(1)
+    this.resize()
+  }
+
+  resize() {
+    const w = Math.max(1,window.innerWidth), h = Math.max(1,window.innerHeight)
+    const density = Math.min(window.devicePixelRatio || 1, 1.65, 2304/w, 1440/h)
+    const width = Math.max(1,Math.round(w*density))
+    this.height = Math.max(1,Math.round(h*density))
+    this.renderer.setSize(width,this.height,false)
+    this.ocean.resize(width,this.height,.6875*this.quality)
+    this.camera.aspect = w/h
+  }
+
+  sampleFrame(seconds: number) {
+    if (seconds > .2 || this.quality < .55) return
+    this.slow = clamp(this.slow + (seconds > .021 ? 1 : -.25), 0, 68)
+    if (this.slow >= 68) {
+      this.quality = this.quality === 1 ? .75 : .50
+      this.slow = 0
+      this.resize()
+    }
+  }
+
+  get stats() {
+    const gl = this.renderer.getContext()
+    const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    return {
+      gpu: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+      size: [gl.drawingBufferWidth,gl.drawingBufferHeight], quality: this.quality,
+      drawCalls: this.renderer.info.render.calls,
+    }
+  }
+
+  draw(f: Flight) {
+    this.materials.clock.value = f.time
+    const pose = f.pose, guide = at(f.s,f.camSide)
+    const a = f.camYaw
+    this.ship.position.set(pose.x,pose.y,pose.z)
+    this.ship.rotation.set(0,-pose.yaw,-pose.bank,'YXZ')
+    const camera = this.camera
+    // Keep the angular width of the craft on 16:9 screens and clear the wingtips.
+    const aspect = clamp(camera.aspect,1.29,2.25)
+    const lens = .5543 * Math.pow(2/aspect,.82)
+    camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4
+    camera.updateProjectionMatrix()
+    const follow = 11.6 + f.boost*.24
+    camera.position.set(guide.x - Math.sin(a)*follow,
+      3.54 + Math.abs(f.bank)*.88 + Math.sin(f.time*2.7)*.025,
+      guide.z + Math.cos(a)*follow)
+    camera.rotation.set(-.042, -a, -f.bank*.085, 'YXZ')
+    const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
+    this.wake.update(f,pixels,this.quality)
+    this.ocean.reflect(this.renderer,this.scene,camera,this.ship,pose.yaw,f.speed)
+    this.renderer.render(this.scene,camera)
+  }
+}

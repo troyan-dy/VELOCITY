@@ -1,0 +1,214 @@
+import * as T from 'three'
+import { clamp, mix, random } from '../course.ts'
+import type { Flight, Pose } from '../flight.ts'
+import type { Paint } from './maps.ts'
+
+const glow = {
+  transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
+  blending: T.AdditiveBlending,
+}
+
+function nozzle() {
+  const geo = new T.PlaneGeometry(1.72,1.72)
+  const mat = new T.ShaderMaterial({
+    ...glow,
+    vertexShader: `
+      varying vec2 coord;
+      void main(){
+        coord = uv-.5;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
+      }
+    `,
+    fragmentShader: `
+      varying vec2 coord;
+      void main(){
+        float d = length(coord) * 7.24;
+        float falloff = exp(-1.37*d*d);
+        float iris = 1.-smoothstep(.85,1.,d);
+        float halo = exp(-.59*d*d);
+        float core = exp(-4.3*d*d);
+        vec3 col = vec3(.01,.297,.442)*halo + vec3(.002,.383,.752)*iris;
+        col += vec3(.124,.832,1.)*falloff + vec3(1.,.98,1.)*core;
+        col += vec3(.004,.34,.49) * exp(-abs(d-.899)*26.);
+        gl_FragColor = vec4(col,1.);
+      }
+    `,
+  })
+  const group = new T.Group()
+  for (const sign of [-1,1]) {
+    const disk = new T.Mesh(geo,mat)
+    disk.position.set(sign*.824,-.049,3.04)
+    disk.renderOrder = 5
+    group.add(disk)
+  }
+  return group
+}
+
+function trail(sign: number, paint: Paint, thrust: {value:number}, flow: {value:number}) {
+  const g = new T.PlaneGeometry(1,1,1,26)
+  const m = new T.ShaderMaterial({
+    ...glow, uniforms: {...paint, thrust, flow, sideSign: {value:sign}},
+    vertexShader: `
+      varying vec2 st;
+      void main(){
+        st = vec2(uv.x*2.-1.,1.-uv.y);
+        gl_Position = projectionMatrix * viewMatrix * vec4(position,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform float clock, thrust, flow, sideSign;
+      varying vec2 st;
+      void main(){
+        float y = st.y * 8.;
+        float d = abs(st.x);
+        float glow = exp(-5.3*d*d);
+        float beam = exp(-48.*d*d);
+        float hot = exp(-284.*d*d);
+        float power = .26+.74*flow;
+        float fade = exp(-y*(1.4-flow)*1.44 / (1.+thrust*1.22));
+        float lines = .5+.5*sin(st.x*40.+sideSign*2.7 + sin(st.x*38.+clock*4.) + st.y*3.);
+        vec3 col = vec3(.001,.262,.438)*glow*exp(-y*.21) * (1.-d);
+        col += vec3(.022,.762,.901)*(beam*.63 + glow*.29*lines)*fade;
+        col += vec3(1.,1.,1.)*hot*pow(fade,1.75);
+        col += vec3(.03,.25,.27) * exp(-abs(d-.25)*52.)*fade;
+        gl_FragColor = vec4(col*power*(1.+thrust*.72)*(1.-smoothstep(.53,1.,st.y)),1.);
+      }
+    `,
+  })
+  const mesh = new T.Mesh(g,m)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 6
+  return mesh
+}
+
+function spray(paint: Paint) {
+  const geo = new T.BufferGeometry(), rng = random(734)
+  const count = 16384
+  const position = new Float32Array(count*3), seed = new Float32Array(count*4)
+  for (let i=0; i<count; i++) {
+    // Smooth bell distribution concentrates foam in the slipstream with
+    // individual particles escaping on either side.
+    position[i*3] = rng()
+    position[i*3+1] = rng()+rng()+rng()-1.5
+    position[i*3+2] = rng()+rng()+rng()-1.5
+    seed.set([i%2 ? 1 : -1,rng(),rng(),rng()],i*4)
+  }
+  geo.setAttribute('position',new T.BufferAttribute(position,3))
+  geo.setAttribute('seed',new T.BufferAttribute(seed,4))
+  const uniforms = {
+    ...paint,
+    trail: {value: Array.from({length: 17},() => new T.Vector4())},
+    travel: {value:0}, flow: {value:0}, bank:{value:0}, thrust:{value:0},
+    pixels:{value:720},
+  }
+  const mat = new T.ShaderMaterial({
+    transparent:true, depthWrite:false, uniforms,
+    vertexShader: `
+      uniform vec4 trail[17];
+      uniform float travel, flow, thrust, pixels, bank;
+      attribute vec4 seed;
+      varying vec4 mist;
+      varying float skew;
+      void main() {
+        float side = seed.x;
+        float t = fract(position.x + travel*.125);
+        float age = t*8.;
+        float ix = t*16.;
+        int i = int(ix);
+        vec4 row = mix(trail[i],trail[i+1],fract(ix));
+        float wash = smoothstep(.49,1.,seed.y);
+        float clump = .5+.5*sin(age*7.7+side*2.+travel*.84);
+        float spread = (.09+.066*age)*position.y;
+        float throwOut = (1.34+.524*age + spread*2.+.14*thrust) * side;
+        float lift = .115 + (.065+.077*age) * (position.z*1.6+.64);
+        lift += .055*clump + .29*pow(seed.w,6.)*smoothstep(.08,.26,t);
+        lift += .26*max(0.,bank*side);
+        vec3 p = vec3(row.x+throwOut*row.z, max(.055,lift), row.y+throwOut*row.w);
+        vec4 eye = viewMatrix*vec4(p,1.);
+        gl_Position = projectionMatrix*eye;
+        float size = (.013 + seed.z*.030 + .145*wash*wash) * (1.+.26*age);
+        gl_PointSize = clamp(size*pixels/max(.3,-eye.z),1.,89.);
+        float density = (.5+.5*seed.w) * (1.-wash*.90) * (.57+.35*clump);
+        density *= smoothstep(.0,.175,t) * (1.-smoothstep(.58,.98,t)) * flow;
+        density *= 1.-.44*abs(position.y);
+        mist = vec4(mix(vec3(.457,.667,.714),vec3(1.,.849,.813),.43+seed.z*.57), density);
+        skew = side;
+      }
+    `,
+    fragmentShader: `
+      varying vec4 mist;
+      varying float skew;
+      void main(){
+        vec2 v = gl_PointCoord-.5;
+        vec2 uv = vec2(dot(v,vec2(.59*skew,-.807))*1.68,dot(v,vec2(.807*skew,.59)));
+        float a = max(0.,1.-4.*dot(uv,uv));
+        gl_FragColor = vec4(mist.rgb,mist.a*a*a);
+      }
+    `,
+  })
+  const points = new T.Points(geo,mat)
+  points.frustumCulled = false
+  points.renderOrder = 4
+  return {points,uniforms,count}
+}
+
+export class Wake {
+  group = new T.Group()
+  emitters = nozzle()
+  private foam: ReturnType<typeof spray>
+  private jets: ReturnType<typeof trail>[]
+
+  constructor(paint: Paint) {
+    this.foam = spray(paint)
+    const u = this.foam.uniforms
+    this.jets = [-1,1].map(s => trail(s,paint,u.thrust,u.flow))
+    this.group.add(this.foam.points,...this.jets)
+  }
+  update(flight: Flight, pixels: number, quality: number) {
+    const {points,uniforms:u,count} = this.foam
+    const pose = flight.pose, history = flight.history
+    const samples: Pose[] = [pose]
+    const length = [0]
+    for (let i = history.length - 2; i >= 0; --i) {
+      const prev = samples[samples.length-1], p = history[i]
+      length.push(length[length.length-1] + Math.hypot(p.x-prev.x,p.z-prev.z))
+      samples.push(p)
+      if (length[length.length-1] >= 8) break
+    }
+    function sample(distance: number): Pose {
+      let i = 0
+      while(i+1 < length.length && length[i+1] <= distance) ++i
+      const a = samples[i], b = samples[i+1]
+      if (!b) return {...a,x:a.x-Math.sin(a.yaw)*(distance-length[i]),z:a.z+Math.cos(a.yaw)*(distance-length[i])}
+      const t = (distance-length[i])/(length[i+1]-length[i])
+      return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t),
+        bank:mix(a.bank,b.bank,t),yaw:mix(a.yaw,b.yaw,t),time:mix(a.time,b.time,t)}
+    }
+
+    u.flow.value = clamp(flight.speed/76)
+    u.thrust.value = flight.boost
+    u.travel.value = flight.s
+    u.pixels.value = pixels
+    u.bank.value = flight.bank
+    points.geometry.setDrawRange(0, Math.round(count*quality))
+    for (let i = 0; i <= 16; ++i) {
+      const p = sample(i*.5), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
+      u.trail.value[i].set(p.x-1.54*sin,p.z+1.54*cos,cos,sin)
+    }
+    for (let j = 0; j < this.jets.length; j++) {
+      const sign = j*2-1, attr = this.jets[j].geometry.getAttribute('position')
+      for (let row = 0; row <= 26; row++) {
+        const d = row*8/26, p = sample(d)
+        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
+        const y = p.y - Math.sin(p.bank)*sign*.824 - .049*Math.cos(p.bank)
+        const x = Math.cos(p.bank)*sign*.824 - .049*Math.sin(p.bank)
+        const radius = .393 + d*.087
+        for(let col=0; col<2; ++col) {
+          const side = x + radius * (2*col-1)
+          attr.setXYZ(row*2+col, p.x+cos*side-sin*3.045, y, p.z+sin*side+cos*3.045)
+        }
+      }
+      attr.needsUpdate = true
+    }
+  }
+}

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Paint } from './maps.ts'
+import { archLight, inSunlight } from './sunlight.ts'
 
 export const mount = {x:.824,y:-.049,z:3.015}
 
@@ -106,6 +107,8 @@ export function nozzleMaterial(u: EnginePaint) {
       }
     `,
     fragmentShader: `
+      ${inSunlight}
+      ${archLight}
       uniform float clock, power, spool, flank;
       uniform vec3 sunDir;
       uniform sampler2D noiseMap;
@@ -131,6 +134,8 @@ export function nozzleMaterial(u: EnginePaint) {
         reflection += vec3(.9,.633,.331) * (pow(gloss,25.)*.85+pow(gloss,116.)*1.35);
         reflection += vec3(.098,.057,.032)*smoothstep(.42,.99,n.y);
         reflection *= .91+wear*.33+brush*.11;
+        reflection *= .39+.61*exposureAt(world);
+        reflection += gateIrradiance(world,n,r);
 
         int zone = int(surface.x+.5);
         vec3 color = vec3(.036,.054,.071)+reflection*.18;

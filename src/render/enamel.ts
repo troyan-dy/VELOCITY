@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Paint } from './maps.ts'
+import { archLight, inSunlight } from './sunlight.ts'
 
 export function hullMaterial(paint: Paint) {
   return new T.ShaderMaterial({
@@ -19,6 +20,8 @@ export function hullMaterial(paint: Paint) {
       }
     `,
     fragmentShader: `
+      ${inSunlight}
+      ${archLight}
       uniform vec3 sunDir;
       uniform vec4 nozzles[2];
       uniform sampler2D noiseMap;
@@ -65,13 +68,16 @@ export function hullMaterial(paint: Paint) {
         vec3 ambient = mix(vec3(.319,.319,.366),vec3(.846,.741,.739),sky);
         ambient += vec3(.046,.138,.18)*ground;
         vec3 bounce = vec3(.189,.066,.038)*(1.-smoothstep(.0,.57,abs(n.y)))*facing;
-        vec3 light = ambient + vec3(.517,.308,.187)*cosine + bounce;
+        float exposure = exposureAt(world);
+        vec3 light = ambient*mix(vec3(.864,.917,1.036),vec3(1.),exposure)
+                   + (vec3(.517,.308,.187)*cosine + bounce)*(.13+.87*exposure);
         float clear = 1.-roughness;
         float sunWide = pow(sun,8.+clear*12.);
         float sunSpot = pow(sun,68.+clear*122.);
         float sunCore = pow(sun,291.+clear*305.);
         vec3 highlight = vec3(1.,.437,.181)*sunWide*.24 + vec3(1.,.673,.372)*sunSpot*.78
                        + vec3(1.,.868,.629)*sunCore*1.76;
+        highlight *= .087+.913*exposure;
         vec3 col = coat.rgb*light;
         float reflectance = (.055+.413*fresnel)*clear;
         if(family==1) reflectance *= .92;
@@ -97,6 +103,7 @@ export function hullMaterial(paint: Paint) {
         vec3 toJet = nozzle.xyz-world;
         float energy = nozzle.w/(1.+8.5*dot(toJet,toJet));
         col += vec3(.006,.161,.228)*energy*(.39+max(0.,dot(n,normalize(toJet))));
+        col += gateIrradiance(world,n,r)*(coat.rgb*.69+.38);
         gl_FragColor = vec4(shoulder(col),1.);
       }
     `,

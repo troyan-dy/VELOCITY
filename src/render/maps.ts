@@ -84,6 +84,10 @@ export function paint() {
     sunDir: {value: new T.Vector3(0.324, 0.181, -1).normalize()},
     nozzles: {value:[new T.Vector4(),new T.Vector4()]},
     clouds: {value:null as T.Texture|null},
+    sunDepth: {value:null as T.DepthTexture|null},
+    sunMatrix: {value:new T.Matrix4()},
+    archPose: {value:new T.Vector4()},
+    archRadius: {value:0},
     clock: {value: 0},
   }
 }

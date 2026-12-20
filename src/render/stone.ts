@@ -3,6 +3,7 @@ import { mix, random, slabs } from '../course.ts'
 import type { Slab } from '../course.ts'
 import type { Paint } from './maps.ts'
 import { atmosphere } from './sky.ts'
+import { inSunlight } from './sunlight.ts'
 
 interface Batch {
   pos: number[]
@@ -87,6 +88,7 @@ export function makeStones(paint: Paint) {
     `,
     fragmentShader: `
       ${atmosphere}
+      ${inSunlight}
       varying vec3 world, nrm;
       varying vec4 data;
       float hash(vec2 p) {
@@ -131,12 +133,14 @@ export function makeStones(paint: Paint) {
         vec3 lit = mix(vec3(.226,.106,.096),vec3(.995,.411,.229), rough);
         lit += vec3(.355,.235,.122) * pow(pits,3.) * (.31+patina+polish);
         lit += vec3(.24,.134,.07) * lip;
-        vec3 col = mix(shadow, lit, light);
+        float exposure = exposureAt(world+n*1.382);
+        vec3 col = mix(shadow, lit, light*(.39+.61*exposure));
         col *= (.78+.22*vein) * (1.-.64*line) * (.8+.2*smoothstep(.15,.55,crust));
         col += vec3(.35,.168,.061) * edge * (.11+.77*light) * (.25+grit.r);
         col += vec3(.087,.043,.027) * smoothstep(.84,1.,crust + .16*b);
         col += vec3(.31,.142,.046)*smoothstep(.77,1.04,crust + .113*mass.r)*
                smoothstep(-.095,.197,shine)*(.26+.74*grit.b);
+        col *= mix(vec3(.788,.834,.94),vec3(1.),exposure);
 
         float warm = pow(max(dot(-v,sunDir),0.),6.);
         float haze = 1. - exp(-pow(max(dist - 82.,0.)*.00423,1.14));

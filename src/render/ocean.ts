@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { makeSea } from './maps.ts'
 import type { Paint } from './maps.ts'
+import { inSunlight } from './sunlight.ts'
 
 // Concentric rows put most triangles inside the first hundred metres.
 // Displacement is anchored in world coordinates, including while banking.
@@ -56,6 +57,7 @@ export class Ocean {
         }
       `,
       fragmentShader: `
+        ${inSunlight}
         uniform sampler2D reflection, waves, noiseMap;
         uniform mat4 mirrorVP;
         uniform vec3 sunDir;
@@ -85,7 +87,7 @@ export class Ocean {
           return engine.w*glow;
         }
 
-        vec3 sampleSea(vec3 dir, vec2 p, float dist, float chop) {
+        vec3 sampleSea(vec3 dir, vec2 p, float dist, float chop, float exposure) {
           vec3 wave = slopes(p);
           vec3 n = normalize(vec3(-wave.x-swell.x, 1., -wave.y-swell.y));
           vec3 ray = reflect(dir,n);
@@ -122,10 +124,11 @@ export class Ocean {
           float spark = max(0.,dot(n,halfV));
           float glint = pow(spark, 880.)*1.48 + pow(spark, 173.)*.36;
           float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
-          float visibility = smoothstep(.31,.73,refl.r);
+          float visibility = smoothstep(.31,.73,refl.r)*(.046+.954*exposure);
           surf += vec3(1.21,.428,.114)*(glint + haze*.137) * visibility;
           surf += vec3(.98,.56,.206) * pow(spark,1920.) * 1.77 * visibility;
           surf += vec3(.073,.021,.012) * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
+          surf *= mix(vec3(.728,.804,.946),vec3(1.),mix(exposure,1.,gold));
           float glancing = smoothstep(13.,74.,dist) * (1.-gold);
           surf = mix(surf,vec3(.546,.395,.439),glancing*.38);
           float farFog = smoothstep(76.,740.,dist);
@@ -142,15 +145,16 @@ export class Ocean {
           float dist = length(d);
           vec3 dir = d / dist;
           float chop = .84 * (1. - smoothstep(34.,235.,dist));
-          vec3 col = sampleSea(dir,world.xz,dist,chop);
+          float exposure = mix(exposureAt(world),1.,smoothstep(68.,226.,dist));
+          vec3 col = sampleSea(dir,world.xz,dist,chop,exposure);
           // Short shutter along the direction of travel, limited to nearby water.
           float shutter = (1.-smoothstep(5.,20.,dist))*speed*.0109;
           if(shutter > .01) {
             vec2 shift = hull.zw*shutter;
-            col = .28*col + .22*sampleSea(dir,world.xz-shift*.224,dist,chop)
-                          + .22*sampleSea(dir,world.xz+shift*.224,dist,chop)
-                          + .14*sampleSea(dir,world.xz-shift*.478,dist,chop)
-                          + .14*sampleSea(dir,world.xz+shift*.478,dist,chop);
+            col = .28*col + .22*sampleSea(dir,world.xz-shift*.224,dist,chop,exposure)
+                          + .22*sampleSea(dir,world.xz+shift*.224,dist,chop,exposure)
+                          + .14*sampleSea(dir,world.xz-shift*.478,dist,chop,exposure)
+                          + .14*sampleSea(dir,world.xz+shift*.478,dist,chop,exposure);
           }
           vec2 local = (world.xz-hull.xy) * mat2(-hull.w,hull.z,-hull.z,-hull.w);
           float occlusion = exp(-.28*local.x*local.x-.076*local.y*local.y);

@@ -1,0 +1,7 @@
+node_modules/
+dist/
+builds/
+VELOCITY.html
+checks/
+*.tsbuildinfo
+*.log

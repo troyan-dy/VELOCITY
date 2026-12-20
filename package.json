@@ -1,0 +1,33 @@
+{
+  "name": "velocity",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VELOCITY · гонка над океаном",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node tools/standalone.mjs",
+    "snapshot": "npm run build && node tools/archive.mjs",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test tests/*.test.mjs",
+    "check:browser": "node tools/browser.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/troyan-dy/VELOCITY.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/troyan-dy/VELOCITY/issues"
+  },
+  "homepage": "https://github.com/troyan-dy/VELOCITY#readme",
+  "dependencies": {
+    "@fontsource/exo-2": "5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0",
+    "playwright": "1.66.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.4"
+  }
+}

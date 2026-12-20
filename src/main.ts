@@ -33,6 +33,7 @@ function boot() {
 
   function restart() {
     sound.unlock()
+    sound.reset()
     f.start()
     frames.length = 0
     refresh()
@@ -118,7 +119,7 @@ function boot() {
     }})
   }
 
-  const manual: Record<string,number> = {Period:1,KeyK:12,KeyL:120,KeyJ:600}
+  const manual: Record<string,number> = {Period:1,KeyV:2,KeyB:4,KeyK:12,KeyL:120,KeyJ:600}
   const actions = ['KeyA','KeyD','KeyS','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return

@@ -241,7 +241,7 @@ try {
   await key('r')
   await advance(31)
   s = await state()
-  check('restart resets without multiplying sounds or canvases',s.sound.engines===3 &&
+  check('restart resets without multiplying sounds or canvases',s.sound.engines===2 && !s.sound.voices &&
     s.sound.state==='running' && s.next===0 && Math.abs(s.time-3.1)<.001 &&
     await page.locator('canvas').count()===1,s)
   await shot('repeat')

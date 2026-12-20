@@ -1,0 +1,146 @@
+import './style.css'
+import { Flight, step } from './flight.ts'
+import { $, dashboard, read, save, screens, soundIcon } from './dashboard.ts'
+import { Sound } from './sound.ts'
+import { World } from './render/world.ts'
+
+function boot() {
+  const params = new URLSearchParams(location.search)
+  const stepped = params.has('step')
+  const world = new World($<HTMLCanvasElement>('#ocean'))
+  const sound = new Sound()
+  const f = new Flight()
+  const keys = new Set<string>()
+  const frames: number[] = []
+  let accumulator = 0, last = performance.now()
+  sound.muted = read('velocity.mute') === 'yes'
+  soundIcon(sound.muted)
+  f.onCue = event => sound.cue(event)
+
+  function draw() {
+    world.draw(f)
+    dashboard(f)
+    sound.update(f)
+  }
+
+  function refresh() {
+    keys.clear()
+    screens(f)
+    draw()
+    last = performance.now()
+    accumulator = 0
+  }
+
+  function restart() {
+    sound.unlock()
+    f.start()
+    frames.length = 0
+    refresh()
+  }
+  function pause() {
+    if (f.phase !== 'flying') return
+    f.phase = 'paused'
+    refresh()
+  }
+  function resume() {
+    if(f.phase !== 'paused') return
+    sound.unlock()
+    f.phase = 'flying'
+    refresh()
+  }
+  function primary() {
+    if (f.phase === 'paused') resume()
+    else if (f.phase !== 'flying') restart()
+  }
+
+  function toggle() {
+    sound.muted = !sound.muted
+    save('velocity.mute',sound.muted?'yes':'no')
+    if(f.phase !== 'ready') sound.unlock()
+    soundIcon(sound.muted)
+    sound.update(f)
+  }
+
+  function simulate(ticks: number) {
+    const left = keys.has('KeyA') || keys.has('ArrowLeft')
+    const right = keys.has('KeyD') || keys.has('ArrowRight')
+    const input = {
+      axis: Number(right)-Number(left),
+      boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+    }
+    for (let i=0; i<ticks && f.phase === 'flying'; ++i) f.tick(input)
+    if (f.phase === 'finished') {
+      keys.clear()
+      screens(f)
+    }
+    draw()
+  }
+
+  function animate(now: number) {
+    const delta = Math.min(.25, Math.max(0,(now-last)/1000))
+    last = now
+    if (f.phase === 'flying') {
+      accumulator += delta
+      const ticks = Math.floor(accumulator / step)
+      accumulator -= step * ticks
+      if (f.time > 1 && delta > 0) {
+        world.sampleFrame(delta)
+        if(params.has('metrics')) frames.push(delta*1000)
+      }
+      simulate(ticks)
+    }
+    requestAnimationFrame(animate)
+  }
+
+  if (stepped || params.has('metrics')) {
+    // Read-only observation of the running game. Stepping below uses the same
+    // input sampler, fixed tick, camera, shaders, audio and HUD as real time.
+    Object.defineProperty(window,'velocity',{get() {
+      const ms = [...frames].sort((a,b)=>a-b)
+      return {
+        phase:f.phase,time:f.time,s:f.s,side:f.side,lateral:f.lateral,bank:f.bank,
+        next:f.next,speed:f.speed,energy:f.energy,centered:f.centered,misses:f.misses,
+        hits:f.hits,total:f.total,sound:sound.status,...world.stats,
+        frames:ms.length,fps:ms.length*1000/ms.reduce((a,b)=>a+b,0),
+        p95:ms[Math.floor(ms.length*.95)],maxMs:ms.at(-1),
+      }
+    }})
+  }
+
+  const manual: Record<string,number> = {Period:1,KeyK:12,KeyL:120,KeyJ:600}
+  const actions = ['KeyA','KeyD','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (actions.includes(e.code)) {
+      if(f.phase === 'flying' && !e.repeat) keys.add(e.code)
+      e.preventDefault()
+      return
+    }
+    if (e.repeat) return
+    if (stepped && f.phase === 'flying' && manual[e.code]) simulate(manual[e.code])
+    if (e.code === 'Escape') f.phase === 'flying' ? pause() : resume()
+    if (e.code === 'KeyR') restart()
+    if (e.code === 'KeyM') toggle()
+    if (e.code === 'Enter' || e.code === 'Space') {
+      if(e.target instanceof HTMLButtonElement) return
+      e.preventDefault()
+      primary()
+    }
+  })
+  window.addEventListener('keyup', e => keys.delete(e.code))
+  window.addEventListener('blur',pause)
+  document.addEventListener('visibilitychange',() => {if (document.hidden) pause()})
+  window.addEventListener('resize',()=>{world.resize();draw()})
+  $('#primary').addEventListener('click',primary)
+  $('#sound').addEventListener('click',toggle)
+  refresh()
+  $('#loading').hidden = true
+  if(!stepped) requestAnimationFrame(animate)
+}
+
+try {boot()}
+catch (error) {
+  $('#loading').textContent = 'Не удалось запустить VELOCITY. Проверьте поддержку WebGL 2.'
+  $('#loading').style.fontSize = '1.2rem'
+  console.error(error)
+}

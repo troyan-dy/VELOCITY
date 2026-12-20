@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { resolve, extname } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { aim } from '../tests/pilot.mjs'
 import { gates } from '../src/course.ts'
 import { formatTime } from '../src/flight.ts'
 
@@ -26,6 +27,7 @@ const server = createServer(async (req,res) => {
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const url = 'http://127.0.0.1:'+server.address().port+'/'
 const local = pathToFileURL(resolve('VELOCITY.html')).href
+const quick = process.argv.includes('--quick')
 let browser
 try {
   const chrome = process.env.BROWSER || 'chrome'
@@ -78,14 +80,14 @@ try {
   await advance(4)
   await shot('lean')
   s = await state()
-  check('right bank',s.side>3 && s.bank>.20)
+  check('right bank',s.yaw>.19 && s.bank>.2 && s.course<s.yaw)
   await key('Escape')
   const paused = await state()
   await advance(10)
   check('pause',paused.phase==='paused' && paused.time===(await state()).time)
   await shot('pause')
   await key('Escape')
-  await advance(6)
+  await advance(9)
   await page.keyboard.up('ArrowRight')
   s = await state()
   check('cleared held input',s.phase==='flying' && Math.abs(s.lateral)<1)
@@ -96,46 +98,58 @@ try {
   await advance(10)
   await page.keyboard.down('a')
   await advance(4)
-  check('left bank',(await state()).side< -3 && (await state()).bank<-.20)
+  s = await state()
+  check('left bank',s.yaw<-.19 && s.bank<-.2)
   await page.keyboard.up('a')
-  await advance(24)
+  await advance(8)
+  const coast = await state()
+  await advance(3)
+  s = await state()
+  check('release holds new heading',Math.abs(coast.yaw-s.yaw)<.001 && s.x<coast.x-5)
+  await key('r')
+  await advance(10)
+  await page.keyboard.down('a')
+  await advance(1)
+  await page.keyboard.up('a')
+  await advance(27)
   s = await state()
   check('precise gate awards energy',s.centered===1 && s.energy>.95,s)
   await shot('center')
   await page.keyboard.down('d')
   await advance(5)
   await shot('turn')
+  await advance(2)
   await page.keyboard.up('d')
-  await advance(14)
+  await advance(13)
   await shot('crossing')
   await key('r')
-  await page.keyboard.down('d')
-  await advance(40)
+  await advance(65)
   s = await state()
+  check('no auto-steer on a bend',Math.abs(s.x)<.001 && s.side< -100 && Math.abs(s.yaw)<.001,s)
   check('miss adds one penalty',s.misses===1 && Math.abs(s.total-s.time-2)<.001,s)
+  await shot('miss')
   await advance(1)
   check('no repeated penalty',(await state()).misses===1)
-  // Release the key while impact recovery is still in control. A longer hold
-  // would also turn the ship again once the recovery window has expired.
-  for(let i=0;i<300 && !(await state()).hits;i++) await advance(1)
-  await page.keyboard.up('d')
+  for(let i=0;i<50 && !(await state()).hits;i++) await advance(1)
   s = await state()
   check('contact slows down',s.hits===1 && s.speed<80,s)
   await shot('impact')
   await advance(12)
   s = await state()
-  check('collision recovers once',s.hits===1 && Math.abs(s.side)<3,s)
+  check('collision recovers once',s.hits===1 && Math.abs(s.side)<20,s)
   await key('r')
-  await advance(122)
+  await advance(11)
   const beforeBoost = await state()
   await page.keyboard.down('Shift')
   await advance(14)
   s = await state()
-  await shot('boost')
   check('boost speed and cost',s.speed>132 && s.energy<beforeBoost.energy &&
     Math.abs(beforeBoost.energy-s.energy-1.4*.219)<.002,{...s,initialEnergy:beforeBoost.energy})
-  await page.keyboard.up('Shift')
+  await page.keyboard.down('s')
   await advance(11)
+  check('air brake overrides boost',(await state()).speed<50 && Math.abs((await state()).energy-s.energy)<.001)
+  await page.keyboard.up('s')
+  await page.keyboard.up('Shift')
   const cdp = await ctx.newCDPSession(page)
   await page.keyboard.down('ArrowLeft')
   // Headless Chrome emulates focus even while another tab is in front.
@@ -146,9 +160,34 @@ try {
   await other.close()
   await page.keyboard.up('ArrowLeft')
   check('background pause',(await state()).phase==='paused')
+  async function runRace(record=false) {
+    let held = ''
+    const shots = [[1150,'boost'],[2600,'slalom'],[6300,'finish-line']]
+    for (let i=0; i<1140; ++i) {
+      const current = await state()
+      if (current.phase!=='flying') break
+      if (record && shots.length && current.s>=shots[0][0]) await shot(shots.shift()[1])
+      const {axis} = aim(current)
+      const desired = axis<0 ? 'ArrowLeft': axis>0 ? 'ArrowRight':''
+      if (held!==desired) {
+        if (held) await page.keyboard.up(held)
+        if (desired) await page.keyboard.down(desired)
+        held = desired
+      }
+      await advance(1)
+    }
+    if (held) await page.keyboard.up(held)
+    return state()
+  }
   await key('r')
-  await advance(801)
+  await advance(65)
+  const offRoute = await state()
+  await key('Space')
+  await advance(12)
   s = await state()
+  check('manual return keeps elapsed time and gates',s.next===offRoute.next &&
+    s.time>offRoute.time && s.hits===0 && Math.abs(s.side)<12,s)
+  s = await runRace()
   await shot('finish')
   check('finish lists total',s.phase==='finished' && s.next===gates.length &&
     s.misses>0 && Math.abs(s.total-s.time-s.misses*2)<.001 &&
@@ -157,30 +196,21 @@ try {
   await page.reload()
   await page.locator('#panel').waitFor()
   await page.locator('#primary').click()
-  await page.keyboard.down('d')
-  await advance(73)
-  await page.keyboard.up('d')
-  await advance(850)
-  check('best survives reload',(await page.locator('#record').innerText()).includes(firstRecord),
-    await page.locator('#record').innerText())
+  if(!quick) {
+    await page.keyboard.down('ArrowDown')
+    await advance(36)
+    await page.keyboard.up('ArrowDown')
+    await advance(46)
+    await key('Space')
+    await advance(11)
+    await runRace()
+    check('best survives reload',(await page.locator('#record').innerText()).includes(firstRecord),
+      await page.locator('#record').innerText())
+  }
   await key('r')
   await page.keyboard.down('Shift')
-  for(let i=0;i<350;i++) {
-    s = await state()
-    if(s.phase==='finished') break
-    const g = gates[s.next]
-    const error = g.side-s.side-s.lateral/8.5
-    const input = error<0 ? 'ArrowLeft':'ArrowRight'
-    const move = Math.abs(error)>2.35
-    if(move) await page.keyboard.down(input)
-    const duration = move ? Math.max(1,Math.min(4,Math.round(Math.abs(error)/3.7))) :
-      g.s-s.s>148 ? 10 : 1
-    await advance(duration)
-    if(move) await page.keyboard.up(input)
-    if(s.s>6300 && s.s<6340) await shot('finish-line')
-  }
+  s = await runRace(true)
   await page.keyboard.up('Shift')
-  s = await state()
   check('complete race with keyboard steering and boost',s.phase==='finished' &&
     s.next===gates.length && s.misses===0 && s.hits===0,s)
   await key('r')
@@ -191,25 +221,16 @@ try {
     await page.locator('canvas').count()===1,s)
   await shot('repeat')
   await page.close()
+  if (!quick) await liveRace()
+  async function liveRace() {
   const live = await ctx.newPage()
   watch(live)
   await live.setViewportSize({width:1920,height:1080})
   await live.goto(url+'?metrics')
   await live.locator('#panel').waitFor({timeout:8500})
   await live.keyboard.press('Enter')
-  await live.waitForTimeout(3900)
-  await live.keyboard.down('ArrowRight')
-  await live.waitForTimeout(410)
-  await live.keyboard.up('ArrowRight')
-  await live.waitForTimeout(1860)
-  await live.keyboard.down('Shift')
-  await live.waitForTimeout(2690)
-  await live.keyboard.up('Shift')
-  await live.screenshot({path:dir+'/motion.png'})
-  // Follow the rest of the route in real time. Read telemetry at human-scale
-  // intervals and use ordinary held keys, including to exit the S bends.
   const liveState = () => live.evaluate(()=>window.velocity)
-  const photos = [[2250,'strait'],[3180,'bend'],[4780,'return'],[6340,'final-gate']]
+  const photos = [[710,'motion'],[2250,'strait'],[3180,'bend'],[4780,'return'],[6340,'final-gate']]
   let held = '', burning = false
   const until = Date.now()+100_000
   while (Date.now()<until) {
@@ -220,14 +241,14 @@ try {
       await live.screenshot({path:dir+'/'+name+'.png'})
       report.records[name]=current
     }
-    const d = gates[current.next].side-current.side-current.lateral*.117
-    const desired = Math.abs(d)<3.15 ? '' : d<0 ? 'a' : 'd'
+    const {axis} = aim(current,.04,.32)
+    const desired = axis<0 ? 'a' : axis>0 ? 'd' : ''
     if (held!==desired) {
       if (held) await live.keyboard.up(held)
       if (desired) await live.keyboard.down(desired)
       held = desired
     }
-    const useBoost = current.s<1960 || current.s>5620
+    const useBoost = (current.s>1010 && current.s<1850) || current.s>5620
     if (burning!==useBoost) {
       if (useBoost) await live.keyboard.down('Shift')
       else await live.keyboard.up('Shift')
@@ -240,6 +261,7 @@ try {
   check('real-time production build',metrics.phase==='finished' && metrics.next===gates.length &&
     metrics.frames>60,metrics)
   await live.close()
+  }
 } catch(error) {
   report.faults.push(String(error.stack||error))
 } finally {

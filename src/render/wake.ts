@@ -227,12 +227,12 @@ export class Wake {
       if (!b) return {...a,x:a.x-Math.sin(a.yaw)*(distance-length[i]),z:a.z+Math.cos(a.yaw)*(distance-length[i])}
       const t = (distance-length[i])/(length[i+1]-length[i])
       return {x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),z:mix(a.z,b.z,t),
-        bank:mix(a.bank,b.bank,t),yaw:mix(a.yaw,b.yaw,t),time:mix(a.time,b.time,t)}
+        bank:mix(a.bank,b.bank,t),pitch:mix(a.pitch,b.pitch,t),yaw:mix(a.yaw,b.yaw,t),time:mix(a.time,b.time,t)}
     }
 
     u.flow.value = clamp(flight.speed/76)
     u.thrust.value = flight.boost
-    u.travel.value = flight.s
+    u.travel.value = flight.travel
     u.pixels.value = pixels
     u.bank.value = flight.bank
     points.geometry.setDrawRange(0, Math.round(count*quality))
@@ -245,7 +245,7 @@ export class Wake {
       for (let row = 0; row <= 26; row++) {
         const d = row*8/26, p = sample(d)
         const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
-        const y = p.y - Math.sin(p.bank)*sign*.824 - .049*Math.cos(p.bank)
+        const y = p.y - Math.sin(p.bank)*sign*.824 - .049*Math.cos(p.bank) - 3.045*Math.sin(p.pitch)
         const x = Math.cos(p.bank)*sign*.824 - .049*Math.sin(p.bank)
         const radius = .393 + d*.087
         for(let col=0; col<2; ++col) {

@@ -112,15 +112,66 @@ for (const sign of [-1, 1]) {
   }
 }
 
-export function contact(x: number, z: number) {
-  for (const rock of slabs) {
-    if (rock.y > 0) continue
-    const dx = x - rock.x - (1 - rock.y) * rock.lean
-    const dz = z - rock.z - (1 - rock.y) * rock.pitch
-    if (Math.abs(dx) > 65 || Math.abs(dz) > 65) continue
-    const c = Math.cos(rock.yaw), s = Math.sin(rock.yaw)
-    if (Math.abs(dx * c - dz * s) < rock.w * 0.5 + 2.2 &&
-        Math.abs(dx * s + dz * c) < rock.d * 0.5 + 1.85) return rock.seed
+
+// World coordinates use X east and -Z north. Lateral distance is positive
+// to the right of an observer looking down the route.
+export function bearing(dx: number, dz: number) {
+  return Math.atan2(dx, -dz)
+}
+export function angle(radians: number) {
+  return Math.atan2(Math.sin(radians),Math.cos(radians))
+}
+
+export type Gate = (typeof gates)[number]
+export function plane(gate: Gate, x: number, z: number) {
+  const dx = x - gate.x, dz = z - gate.z
+  const sin = Math.sin(gate.yaw), cos = Math.cos(gate.yaw)
+  return { forward: dx*sin - dz*cos, right: dx*cos + dz*sin }
+}
+
+// The chart is consulted for recovery and telemetry only. Its coordinates
+// never feed the steering integrator. A local projection also works in reverse.
+export function locate(x: number, z: number, hint: number) {
+  let s = clamp(hint,0,finish)
+  for (let i=0; i<5; ++i) {
+    const p = at(s)
+    const forward = (x-p.x)*Math.sin(p.yaw) - (z-p.z)*Math.cos(p.yaw)
+    if (Math.abs(forward)<.001) break
+    const next = clamp(s + forward,0,finish)
+    if (next === s) break
+    s = next
+  }
+  const p = at(s)
+  return {s, side:(x-p.x)*Math.cos(p.yaw)+(z-p.z)*Math.sin(p.yaw)}
+}
+
+const reefs = slabs.filter(rock => rock.y <= 0).map(rock => ({
+  ...rock, cos:Math.cos(rock.yaw), sin:Math.sin(rock.yaw),
+  reach:Math.hypot(rock.w, rock.d)*.5+11,
+}))
+
+// Circles along the swept planform, from nose to wing tips. At racing speed
+// a 120 Hz tick covers at most 1.11 m, less than the thinnest obstacle.
+const probes = [
+  [0,3.98,.49], [0,2.1,1.04], [0,0,1.55], [0,-1.96,1.44],
+  [-1.86,-1.65,.83], [1.86,-1.65,.83],
+  [-2.64,-2.36,.53], [2.64,-2.36,.53],
+  [-3.16,-3.02,.31], [3.16,-3.02,.31],
+]
+
+export function contact(x: number, z: number, yaw = 0, bank = 0, height = 1) {
+  const c = Math.cos(yaw), s = Math.sin(yaw)
+  const roll = Math.cos(bank), tilt = Math.sin(bank)
+  for (const rock of reefs) {
+    if (Math.abs(x-rock.x)>rock.reach || Math.abs(z-rock.z)>rock.reach) continue
+    for (const [wing, nose, radius] of probes) {
+      const h = height - tilt*wing - rock.y
+      const dx = x + s*nose + c*wing*roll - rock.x - h*rock.lean
+      const dz = z - c*nose + s*wing*roll - rock.z - h*rock.pitch
+      const gapX = Math.max(0, Math.abs(dx*rock.cos-dz*rock.sin) - rock.w*.5)
+      const gapZ = Math.max(0, Math.abs(dx*rock.sin+dz*rock.cos) - rock.d*.5)
+      if (gapX*gapX + gapZ*gapZ < radius*radius) return rock.seed
+    }
   }
   return 0
 }

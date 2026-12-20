@@ -1,0 +1,120 @@
+import { angle, clamp, damp, mix, smooth } from './course.ts'
+
+export const step = 1 / 120
+export const cruise = 318 / 3.6
+export const topSpeed = 478 / 3.6
+export const approachSpeed = 166 / 3.6
+
+export interface Input { axis: number; boost: boolean; brake?: boolean }
+export interface Pose {
+  x: number; y: number; z: number
+  yaw: number; bank: number; pitch: number; time: number
+}
+
+// Match the large waves in the sea vertex shader. Fine capillary ripples
+// affect reflection only and do not shake the vehicle.
+export function swell(x: number, z: number, t: number) {
+  return .083*Math.sin(x*.24 + z*.33 + 1.31*t)
+       + .067*Math.sin(x*-.35 + z*.17 - 1.15*t)
+       + .042*Math.sin(x*.09 + z*.66 + 1.63*t)
+}
+
+// Free world-space motion. No curve, gate, road tangent or steering target is
+// passed into the integrator. Yaw is the attitude of the hull and course is
+// the direction of actual travel. Their difference is the transient sideslip.
+export class Skimmer {
+  x = 0
+  z = 0
+  height = 1.03
+  yaw = 0
+  course = 0
+  speed = 0
+  rate = 0
+  boost = 0
+  brake = 0
+  pitch = 0
+  bank = 0
+  travel = 0
+  time = 0
+
+  camYaw = 0
+  camHeight = 3.54
+  camRoll = 0
+  private steering = 0
+  private held = 0
+  private rollSpeed = 0
+  private vertical = 0
+
+  get slip() { return angle(this.yaw-this.course) }
+  get lateral() { return Math.sin(this.slip)*this.speed }
+  get pose(): Pose {
+    return {x:this.x, y:this.height, z:this.z, yaw:this.yaw, bank:this.bank, pitch:this.pitch, time:this.time}
+  }
+
+  protected place(x: number, z: number, yaw: number, speed: number) {
+    this.x = x
+    this.z = z
+    this.yaw = this.course = this.camYaw = yaw
+    this.speed = speed
+    this.steering = this.held = this.rollSpeed = this.rate = this.vertical = 0
+    this.bank = this.camRoll = this.pitch = this.boost = this.brake = 0
+    this.height = 1.03
+    this.camHeight = 3.54
+  }
+
+  protected move(input: Input, burn: boolean) {
+    const dt = step
+    const braking = !!input.brake
+    this.boost = damp(this.boost,burn ? 1 : 0,burn ? 6.4 : 4.9,dt)
+    this.brake = damp(this.brake,braking ? 1 : 0,10,dt)
+
+    // The first fraction of a key press acts like a small stick input.
+    // Longer presses smoothly bring the steering up to full lock.
+    const axis = clamp(input.axis,-1,1)
+    this.held = axis && this.steering === axis ? this.held+dt : 0
+    this.steering = axis
+    const lock = .345 + .655*smooth((this.held-.075)/.285)
+    const authority = (1.32 - this.boost*.115 + this.brake*.29) * mix(.65,1,clamp(this.speed/31))
+    const desired = axis * lock * authority
+    const response = !axis ? 14.3 : this.rate*axis < 0 ? 18 : 12.35
+    this.rate = damp(this.rate,desired,response,dt)
+    this.yaw += this.rate*dt
+
+    // Momentum initially carries the ship along its previous heading. When
+    // the pilot lets go, the hull holds its heading and the drift washes out.
+    const grip = 6.3 + this.brake*1.84 - this.boost*.67
+    const lastDirection = this.course
+    this.course += this.slip*(1-Math.exp(-grip*dt))
+    const loaded = Math.min(1,Math.abs(this.slip)*4.7)
+    const target = braking ? approachSpeed : (burn ? topSpeed : cruise)*(1-.061*loaded*loaded)
+    const previousSpeed = this.speed
+    this.speed += clamp(target-this.speed,-(braking ? 93 : 38)*dt,(burn ? 65 : 42)*dt)
+    const distance = this.speed*dt, direction = (lastDirection+this.course)*.5
+    this.x += Math.sin(direction)*distance
+    this.z -= Math.cos(direction)*distance
+    this.travel += distance
+    this.time += dt
+
+    const roll = clamp(.31*this.rate+.69*this.slip,-.536,.536)
+    this.rollSpeed += ((roll-this.bank)*195 - this.rollSpeed*21.2)*dt
+    this.bank += this.rollSpeed*dt
+    const b = Math.abs(this.bank)
+    const forwardX = Math.sin(this.yaw), forwardZ = -Math.cos(this.yaw)
+    const front = swell(this.x+forwardX*3,this.z+forwardZ*3,this.time)
+    const aft = swell(this.x-forwardX*2,this.z-forwardZ*2,this.time)
+    const climb = (this.speed-previousSpeed)/dt
+    this.pitch = damp(this.pitch,(front-aft)*.122+climb*.00058+this.boost*.014,9.1,dt)
+
+    // Lift on the inside wing rises ahead of the roll. A damped suspension
+    // tracks the water and prevents the wingtip from clipping a wave crest.
+    const hover = 1.035 + .48*(front+aft) + .038*Math.sin(this.time*3.35)
+    const lift = b*.85 + 2.7*b*b + Math.max(0,Math.sign(this.bank)*this.rollSpeed)*.27
+    this.vertical += ((hover+lift-this.height)*161 - 19.8*this.vertical)*dt
+    this.height += this.vertical*dt
+    const tip = 3.375*Math.sin(b) + .353*Math.cos(b) + 3.31*Math.sin(this.pitch)
+    this.height = Math.max(this.height,tip+.245)
+    this.camHeight = damp(this.camHeight,3.54+(this.height-1.03)*.65,7,dt)
+    this.camYaw += angle(this.course+this.slip*.41+this.rate*.065-this.camYaw)*(1-Math.exp(-10*dt))
+    this.camRoll = damp(this.camRoll,this.bank*.114,5.9,dt)
+  }
+}

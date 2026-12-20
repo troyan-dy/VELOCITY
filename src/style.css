@@ -58,7 +58,10 @@ button { color:inherit; border:0; background:none; cursor:pointer; padding:0; fo
 #charge div { height:100%; background:#8eefff; box-shadow:0 0 9px #0abbf7b0; transform-origin:left; }
 #hud[data-boost="true"] #charge div { background:#f7ffff; box-shadow:0 0 13px 1px #0af1fe; }
 #cue, #arrow { position:absolute; top:14%; left:50%; transform:translateX(-50%); font:italic 700 max(16px,2.4vh) Exo,sans-serif; text-align:center; text-transform:uppercase; letter-spacing:.13em; text-shadow:0 2px 4px #0c2123aa; }
-#arrow { top:38%; font-size:5vh; }
+#arrow { top:38%; font-size:6.5vh; line-height:1; letter-spacing:0; color:#fff9de; }
+#arrow small { display:block; font-size:.26em; letter-spacing:.03em; margin-top:.4em; text-transform:none; }
+#recover { position:absolute; left:50%; top:21%; transform:translateX(-50%); font-size:max(15px,1.9vh); font-weight:600; text-shadow:0 2px 6px #041020; }
+#recover kbd { margin-right:.4em; }
 #flash, #hud { pointer-events:none; }
 #flash { opacity:0; }
 @media (max-height:520px) {

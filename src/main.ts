@@ -67,6 +67,7 @@ function boot() {
     const input = {
       axis: Number(right)-Number(left),
       boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
+      brake: keys.has('KeyS') || keys.has('ArrowDown'),
     }
     for (let i=0; i<ticks && f.phase === 'flying'; ++i) f.tick(input)
     if (f.phase === 'finished') {
@@ -100,6 +101,7 @@ function boot() {
       const ms = [...frames].sort((a,b)=>a-b)
       return {
         phase:f.phase,time:f.time,s:f.s,side:f.side,lateral:f.lateral,bank:f.bank,
+        x:f.x,y:f.height,z:f.z,yaw:f.yaw,course:f.course,rate:f.rate,pitch:f.pitch,brake:f.brake,
         next:f.next,speed:f.speed,energy:f.energy,centered:f.centered,misses:f.misses,
         hits:f.hits,total:f.total,sound:sound.status,...world.stats,
         frames:ms.length,fps:ms.length*1000/ms.reduce((a,b)=>a+b,0),
@@ -109,7 +111,7 @@ function boot() {
   }
 
   const manual: Record<string,number> = {Period:1,KeyK:12,KeyL:120,KeyJ:600}
-  const actions = ['KeyA','KeyD','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
+  const actions = ['KeyA','KeyD','KeyS','ArrowDown','ArrowLeft','ArrowRight','ShiftLeft','ShiftRight']
   window.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     if (actions.includes(e.code)) {
@@ -122,6 +124,12 @@ function boot() {
     if (e.code === 'Escape') f.phase === 'flying' ? pause() : resume()
     if (e.code === 'KeyR') restart()
     if (e.code === 'KeyM') toggle()
+    if (e.code === 'Space' && f.phase === 'flying') {
+      e.preventDefault()
+      f.returnToRace()
+      keys.clear()
+      return
+    }
     if (e.code === 'Enter' || e.code === 'Space') {
       if(e.target instanceof HTMLButtonElement) return
       e.preventDefault()

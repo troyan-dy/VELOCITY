@@ -80,7 +80,7 @@ export class Sound {
     if (!this.ctx || this.muted) return
     const ctx = this.ctx, t = ctx.currentTime
     const tones: Record<Cue,number[]> = {
-      center: [784,1175,1568], gate:[587,880], miss:[220,165], impact:[95,55], finish:[587,740,880,1175,1480],
+      center: [784,1175,1568], gate:[587,880], miss:[220,165], impact:[95,55], return:[392,587], finish:[587,740,880,1175,1480],
     }
     const harsh = event === 'impact' || event === 'miss'
     tones[event].forEach((hz,i) => {

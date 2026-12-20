@@ -1,4 +1,4 @@
-import { clamp, finish, gates } from './course.ts'
+import { angle, bearing, clamp, gates } from './course.ts'
 import { formatTime, penalty } from './flight.ts'
 import type { Flight } from './flight.ts'
 
@@ -24,7 +24,7 @@ const segments = Array.from({length:3},(_,i) => paths.map((d,k) => {
   return {part, key: 'abcdefg'[k]}
 }))
 let last = ''
-const bestKey = 'velocity.tide.best.v1'
+const bestKey = 'velocity.tide.best.free'
 export function read(key: string) {
   try {return localStorage.getItem(key)}
   catch {return null}
@@ -83,22 +83,32 @@ export function dashboard(f: Flight) {
   $('#charge').setAttribute('aria-valuenow',String(Math.round(f.energy*100)))
   hud.dataset.boost = String(f.boost>.45)
   const age = f.time-f.noticeAt
-  const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',gate:'',finish:''}
+  const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',return:'Возврат',gate:'',finish:''}
   const positive = f.notice === 'center'
   const warning = f.notice === 'miss' || f.notice === 'impact'
-  const final = finish-f.s < 169
+  const gate = gates[f.next]
+  const dx = gate.x-f.x, dz = gate.z-f.z
+  const distance = Math.hypot(dx,dz)
+  const final = f.next === gates.length-1 && distance < 180
   cue.textContent = final ? 'Финиш' : f.notice && age < 1 ? message[f.notice] : ''
   cue.style.opacity = final ? '1' : String(clamp(((positive ? .57 : .98)-age)*4.3))
   const accent = warning ? '#ff724b' : positive ? '#68eafa' : '#ffae4e'
   cue.style.color = positive && !final ? '#b7fbff' : '#fff6db'
-  flash.style.background = 'radial-gradient(ellipse, transparent 34%, '+accent+' 113%)'
-  flash.style.opacity = String(clamp(1-age/.31) * (warning ? .63 : .43))
+  const returning = f.notice === 'impact' || f.notice === 'return'
+  flash.style.background = returning ? (warning ? '#ffb17c' : '#b5ebf8') :
+    'radial-gradient(ellipse, transparent 34%, '+accent+' 113%)'
+  flash.style.opacity = String(returning ? clamp(1.05-Math.abs(age-.19)*5.35) :
+    clamp(1-age/.31) * (warning ? .63 : .43))
 
-  const gate = gates[f.next]
-  const error = gate.side - f.side
-  arrow.hidden = Math.abs(error) < gate.radius+.9 || gate.s - f.s > 102
+  const relative = angle(bearing(dx,dz)-f.camYaw)
+  const far = Math.abs(f.side)>94 || distance>306 || Math.abs(relative)>1.9
+  $('#recover').hidden = !far || returning && age<.5
+  const guide = Math.abs(relative)-Math.atan2(gate.radius,distance)
+  arrow.hidden = guide < .36 || returning && age<.39
   if (!arrow.hidden) {
-    arrow.textContent = error > 0 ? '›' : '‹'
-    arrow.style.left = error > 0 ? '86%' : '14%'
+    $('#arrow span').textContent = relative > 0 ? '›' : '‹'
+    $('#arrow small').textContent = Math.round(distance)+' м'
+    arrow.style.left = relative > 0 ? '93%' : '7%'
+    arrow.style.opacity = String(clamp((guide-.36)*5))
   }
 }

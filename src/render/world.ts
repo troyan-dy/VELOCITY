@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { at, clamp } from '../course.ts'
+import { clamp } from '../course.ts'
 import type { Flight } from '../flight.ts'
 import { makeHull } from './hull.ts'
 import { paint } from './maps.ts'
@@ -69,24 +69,22 @@ export class World {
 
   draw(f: Flight) {
     this.materials.clock.value = f.time
-    const pose = f.pose, guide = at(f.s,f.camSide)
+    const pose = f.pose
     const a = f.camYaw
     this.ship.position.set(pose.x,pose.y,pose.z)
-    this.ship.rotation.set(0,-pose.yaw,-pose.bank,'YXZ')
+    this.ship.rotation.set(pose.pitch,-pose.yaw,-pose.bank,'YXZ')
     const camera = this.camera
     // Keep the angular width of the craft on 16:9 screens and clear the wingtips.
     const aspect = clamp(camera.aspect,1.29,2.25)
     const lens = .5543 * Math.pow(2/aspect,.82)
-    camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4
+    camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
     camera.updateProjectionMatrix()
     const follow = 11.6 + f.boost*.24
-    camera.position.set(guide.x - Math.sin(a)*follow,
-      3.54 + Math.abs(f.bank)*.88 + f.bank*f.bank*1.03 + Math.sin(f.time*2.7)*.025,
-      guide.z + Math.cos(a)*follow)
-    camera.rotation.set(-.042, -a, -f.bank*.085, 'YXZ')
+    camera.position.set(pose.x - Math.sin(a)*follow, f.camHeight, pose.z + Math.cos(a)*follow)
+    camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
     this.wake.update(f,pixels,this.quality)
-    this.ocean.reflect(this.renderer,this.scene,camera,this.ship,pose.yaw,f.speed)
+    this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course,f.speed)
     this.renderer.render(this.scene,camera)
   }
 }

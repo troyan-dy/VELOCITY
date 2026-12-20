@@ -1,65 +1,120 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Flight, formatTime, penalty, step, topSpeed } from '../src/flight.ts'
-import { at, contact, finish, gates } from '../src/course.ts'
+import { Flight, cruise, formatTime, penalty, step, topSpeed } from '../src/flight.ts'
+import { approachSpeed } from '../src/skimmer.ts'
+import { at, contact, finish, gates, plane } from '../src/course.ts'
+import { aim } from './pilot.mjs'
 
-function run(input, seconds = 140) {
+const flight = () => {
   const f = new Flight()
   f.start()
-  for (let i = 0; i < seconds / step && f.phase === 'flying'; i++) f.tick(input(f))
   return f
 }
-const idle = () => ({ axis: 0, boost: false })
+function fly(f, seconds, axis=0, boost=false, brake=false) {
+  for(let i=0; i<Math.round(seconds/step); ++i) f.tick({axis,boost,brake})
+  return f
+}
+const close = (x,y,tol=1e-5) => assert.ok(Math.abs(x-y)<tol, x+' vs '+y)
 
-test('stationary guide is clear and the race ends with every gate registered', () => {
-  for (let s = 0; s <= finish; ++s) {
+test('route is clear but a hands-off ship flies straight through the first bend', () => {
+  for (let s=0; s<=finish; ++s) {
     const p = at(s)
-    assert.equal(contact(p.x, p.z), 0)
+    assert.equal(contact(p.x,p.z,p.yaw),0)
   }
-  const f = run(idle)
-  assert.equal(f.next, gates.length)
-  assert.equal(f.phase, 'finished')
-  assert.equal(f.hits, 0)
-  assert.equal(f.total, f.time + f.misses * penalty)
-  assert.equal(formatTime(59.9998), '01:00,000')
+  const f = fly(flight(),6.5)
+  close(f.x,0)
+  close(f.yaw,0)
+  close(f.course,0)
+  assert.ok(f.side < -100)
+  assert.equal(f.next,2)
+  assert.equal(f.misses,1)
+  assert.equal(f.total,f.time+penalty)
+  assert.equal(formatTime(59.9998),'01:00,000')
 })
 
-test('normal digital controls can center all apertures and replenish boost', () => {
-  const f = run(f => {
-    const error = gates[f.next].side - f.side - f.lateral / 8.5
-    return { axis: Math.abs(error) > 0.35 ? Math.sign(error) : 0, boost: true }
-  })
-  assert.equal(f.centered, gates.length)
-  assert.equal(f.hits + f.misses, 0)
-  assert.ok(f.energy > 0 && f.speed === topSpeed)
+test('port and starboard are symmetric. A tap changes heading after release', () => {
+  for (const sign of [-1,1]) {
+    const f = fly(flight(),1)
+    fly(f,.4,sign)
+    assert.ok(sign*f.rate>.9 && sign*f.bank>.23)
+    assert.ok(sign*f.yaw > sign*f.course)
+    fly(f,.82)
+    const previous = f.pose
+    fly(f,.25)
+    close(f.yaw,previous.yaw,.0001)
+    assert.ok((f.x-previous.x)*sign>5)
+    assert.ok(Math.abs(f.slip)<.002)
+  }
 })
 
-test('maximum speed crossing, miss and contact each fire once', () => {
-  const f = new Flight(), events = []
-  f.onCue = event => events.push(event)
-  f.start()
-  f.s = gates[0].s - 0.2
-  f.speed = topSpeed
-  f.side = 18
-  for (let i = 0; i < 10; ++i) f.tick({ axis: 0, boost: true })
-  assert.deepEqual(events, ['miss'])
-  assert.equal(f.misses, 1)
-  f.start()
-  while (!f.hits && f.phase === 'flying') f.tick({ axis: 1, boost: false })
-  assert.equal(f.hits, 1)
-  assert.ok(f.speed < 50)
-  for (let i = 0; i < 130; ++i) f.tick(idle())
-  assert.equal(f.hits, 1)
-  assert.ok(Math.abs(f.side) < 3)
+test('braking overrides boost. Releasing it restores cruise speed', () => {
+  const f = fly(flight(),2.3,0,true)
+  close(f.speed,topSpeed)
+  const charge = f.energy
+  fly(f,1.3,0,true,true)
+  close(f.speed,approachSpeed)
+  close(f.energy,charge)
+  fly(f,1.2)
+  close(f.speed,cruise)
+})
+
+for (const boost of [false,true]) test('human-scale key pulses complete all gates '+(boost?'at full power':'at cruise'), () => {
+  const f = flight()
+  while (f.phase==='flying' && f.time<100) fly(f,.1,aim(f).axis,boost)
+  assert.equal(f.phase,'finished')
+  assert.equal(f.next,gates.length)
+  assert.equal(f.misses+f.hits,0)
+  assert.ok(f.centered>=33)
+  assert.ok(f.energy>0)
+  close(plane(gates.at(-1),f.x,f.z).forward,0)
+  assert.ok(f.time < (boost?55:80))
+})
+
+test('crossing happens in 3D world coordinates once even at full speed', () => {
+  for(const [index,offset,event] of [[0,0,'center'],[10,-10,'gate'],[24,24,'miss']]) {
+    const g = gates[index], p = at(g.s,g.side+offset)
+    const f = flight(), events = []
+    f.next = index
+    f.x = p.x-.17*Math.sin(g.yaw)
+    f.z = p.z+.17*Math.cos(g.yaw)
+    f.yaw = f.course = g.yaw
+    f.speed = topSpeed
+    f.s = 0 // chart station deliberately stale
+    f.onCue = e => events.push(e)
+    fly(f,.05,0,true)
+    assert.deepEqual(events,[event])
+    assert.equal(f.next,index+1)
+  }
+})
+
+test('a rock strike is counted once, then recovery returns control safely', () => {
+  const f = flight()
+  while (!f.hits && f.time<10) fly(f,.05)
+  assert.equal(f.hits,1)
+  assert.ok(f.speed<45)
+  fly(f,1.2)
+  assert.equal(f.hits,1)
+  assert.equal(contact(f.x,f.z,f.yaw),0)
+  assert.ok(Math.abs(f.side)<20)
+})
+
+test('manual recovery preserves race time and never grants a checkpoint', () => {
+  const f = fly(flight(),6.51)
+  f.returnToRace()
+  const t = f.time, next = f.next
+  fly(f,.4)
+  assert.equal(f.next,next)
+  assert.equal(f.hits,0)
+  assert.ok(f.time>t && f.speed<45 && Math.abs(f.side)<4)
 })
 
 test('pause is inert and restart reproduces the approach with no prior history', () => {
-  const f = run(idle, 3.1)
+  const f = fly(flight(),3.1)
   const pose = f.pose
   f.phase = 'paused'
-  f.tick({ axis: 1, boost: true })
-  assert.deepEqual(f.pose, pose)
+  fly(f,.1,1,true)
+  assert.deepEqual(f.pose,pose)
   f.start()
-  for(let i = 0; i < 372; i++) f.tick(idle())
-  assert.deepEqual(f.pose, pose)
+  fly(f,3.1)
+  assert.deepEqual(f.pose,pose)
 })

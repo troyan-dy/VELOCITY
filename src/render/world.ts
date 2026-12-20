@@ -2,6 +2,7 @@ import * as T from 'three'
 import { clamp, gates } from '../course.ts'
 import type { Flight } from '../flight.ts'
 import { Airframe } from './hull.ts'
+import { makeMist, makeSurf } from './coast.ts'
 import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
 import { Propulsion } from './propulsion.ts'
@@ -20,6 +21,7 @@ export class World {
   private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
+  private rings = makeRings(this.materials)
   private height = 0
   private quality = 1
   private slow = 0
@@ -32,10 +34,10 @@ export class World {
     this.materials.clouds.value = cloudField(this.renderer,this.materials.noiseMap.value)
     const stones = makeStones(this.materials)
     castShadows(this.renderer,stones,this.materials)
-    this.scene.add(makeSky(this.materials),stones,makeRings(this.materials))
+    this.scene.add(makeSky(this.materials),stones,this.rings.group,makeMist(this.materials))
     this.ship.add(this.engines.metal,this.engines.fire)
     // Only the environment goes into the mirror. Both passes share the same scene.
-    for (const part of [this.ship,this.wake.group,this.ocean.mesh]) {
+    for (const part of [this.ship,this.wake.group,this.ocean.mesh,makeSurf(this.materials)]) {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
     }
@@ -78,6 +80,7 @@ export class World {
   draw(flight: Flight, fraction = 1) {
     const f = flight.sample(fraction)
     this.materials.clock.value = f.time
+    this.rings.update(flight.next,f.time)
     let nearest = gates[Math.min(gates.length-1,flight.next)]
     const last = gates[flight.next-1]
     if (last && Math.hypot(last.x-f.x,last.z-f.z)<Math.hypot(nearest.x-f.x,nearest.z-f.z))

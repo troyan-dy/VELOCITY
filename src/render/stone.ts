@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mix, random, slabs } from '../course.ts'
+import { mix, random, slabs, smooth } from '../course.ts'
 import type { Slab } from '../course.ts'
 import type { Paint } from './maps.ts'
 import { atmosphere } from './sky.ts'
@@ -16,7 +16,7 @@ function append(batch: Batch, slab: Slab) {
   const { w, h, d, x, y, z, lean, pitch, yaw, seed } = slab
   const fw = w / 2, fd = d / 2, rng = random(seed * 17671)
   const c = Math.cos(yaw), s = Math.sin(yaw)
-  const bevel = Math.min(1.46, 0.039 * (fw + fd))
+  const bevel = Math.min(1.46, 0.032 * (fw + fd))
   const sx = (rng() - 0.5) * 0.74, sz = (rng() - 0.5) * 0.69
   const sides = [
     [-fw + bevel, fd], [fw - bevel, fd], [fw, fd - bevel],
@@ -31,15 +31,21 @@ function append(batch: Batch, slab: Slab) {
     }
   }
   function point(u: number, v: number, t: number, along: number, edge: number): Corner {
-    const top = h + sx * u + sz * v
-    const rise = t * top + (y > 0 ? (1 - t) * (v * .33 - u * .59) : 0)
+    const broken = seed>56 && seed%4===0
+    const notch = broken ? Math.min(h*.26,fw*.945)*smooth((Math.abs(u-.27*v)/fw-.54)*2.1) : 0
+    const top = h + sx * u + sz * v - notch
+    const rise = t * top + (y > 0 ? (1-t)*(v*.194-u*.534) : 0)
+    if (broken && t>.76) {
+      u -= Math.sign(u)*notch*.23*smooth((t-.76)/.24)
+      v *= 1.-.065*smooth((t-.76)/.24)
+    }
     return [x + c * u + s * v + rise * lean, y + rise, z + c * v - s * u + rise * pitch,
       along, rise, edge]
   }
 
-  const rows = Math.ceil(h / (seed < 58 ? 3.2 : 8))
+  const rows = Math.ceil(h / (seed < 58 ? 2.67 : 7))
   const corners = sides.map(([u, v]) => Array.from({length: rows + 1}, (_, row) => {
-    const chip = rng() < 0.18 ? 0.8 : 0.13
+    const chip = rng() < 0.19 ? Math.min(.123*fw,seed<56?.82:1.42) : .162
     return [u - Math.sign(u) * rng() * chip, v - Math.sign(v) * rng() * chip, row / rows]
   }))
 
@@ -77,8 +83,8 @@ export function makeStones(paint: Paint) {
     uniforms: paint,
     vertexShader: `
       attribute vec2 detail;
-      varying vec3 world, nrm;
-      varying vec4 data;
+      centroid varying vec3 world, nrm;
+      centroid varying vec4 data;
       void main() {
         world = position;
         nrm = normal;
@@ -89,8 +95,8 @@ export function makeStones(paint: Paint) {
     fragmentShader: `
       ${atmosphere}
       ${inSunlight}
-      varying vec3 world, nrm;
-      varying vec4 data;
+      centroid varying vec3 world, nrm;
+      centroid varying vec4 data;
       float hash(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
         p3 += dot(p3, p3.yzx+33.33);
@@ -107,40 +113,55 @@ export function makeStones(paint: Paint) {
         vec4 mass = texture2D(noiseMap, st * vec2(.022,.016));
         vec4 grit = texture2D(noiseMap, st * vec2(.164,.126));
         vec4 rust = texture2D(noiseMap, st * vec2(.055,.041) + .418);
-        // Fractured masonry. Slightly meandering joints and exposed bright lips.
-        vec2 p = st * vec2(.182,.157) + .024*(rust.rr-.5) + .008*(grit.rg-.5);
-        float b = hash(floor(p));
-        vec2 grid = abs(fract(p + .5)-.5);
-        float e = min(grid.x,grid.y);
-        float line = 1.-smoothstep(.004, .011+.25*fwidth(e),e);
-        float lip = smoothstep(.003,.012,e)*(1.-smoothstep(.014,.022,e));
-        float vein = smoothstep(.038,.077, abs(mass.r-.305)+.014*grit.r);
+        // Weathered joints in the original construction. Filter cracks and
+        // narrow copper lips by their projected width to avoid shimmering.
+        vec4 bands = texture2D(noiseMap, st*vec2(.018,.056)+.017*mass.r);
+        vec2 p = st*vec2(.174,.169)+.016*(rust.rr-.5)+.011*(grit.rg-.5);
+        vec2 cell = floor(p);
+        float b = hash(cell);
+        float family = hash(floor(p*vec2(.39,.237))+.621);
+        vec2 grid = fract(p+.5)-.5;
+        float e = min(abs(grid.x),abs(grid.y));
+        float pixel = .49*max(length(fwidth(p)),.0001);
+        float loss = smoothstep(.389,.828,.78*rust.g+.37*mass.r);
+        float cut = .0054+.013*loss;
+        float line = 1.-smoothstep(cut-pixel,cut+pixel,e);
+        line *= min(1.,.017/pixel);
+        float lip = 1.-smoothstep(.005-pixel,.012+pixel,abs(e-cut-.012));
+        lip *= min(1.,.015/pixel);
+        float fissure = 1.-smoothstep(.002,.016,abs(mass.r-.337+grit.r*.047));
+        float weathered = .47+.53*smoothstep(.15,.55,bands.g);
         float layer = hash(vec2(floor(st.y*1.24),data.w));
-        float crust = .36*mass.r + .38*rust.g + .32*grit.r + .17*grit.g + .1*layer;
-        float pits = smoothstep(.51,.89,crust + .21*b);
-        float patina = smoothstep(.38,.72,mass.g*.6 + rust.r*.4);
-        float bounce = smoothstep(.34,.88,-n.x) * (.034+.345*exp(-abs(world.y-17.)*.079));
-        float shine = dot(n,sunDir) + (crust-.67)*.227 + .059*(mass.g-.5) + bounce;
-        float light = smoothstep(-.104,.591,shine);
-        // A multisample fragment can interpolate just outside a thin bevel.
-        // Do not let a negative edge distance produce a white sparkle.
-        float edge = exp(-2.2*max(0.,data.z));
-        vec3 shadow = vec3(.085,.148,.172) + vec3(.039,.032,.024)*b;
-        shadow += vec3(.042,.044,.036) * (crust-.55)*1.6;
-        shadow += vec3(.032,.025,.018) * (pits*patina + lip);
+        float crust = .31*mass.r+.31*rust.g+.26*grit.r+.18*grit.g+.1*layer+.14*bands.r;
+        float pits = smoothstep(.574,.897,crust+.17*b);
+        float patina = smoothstep(.41,.73,mass.g*.6+rust.r*.4);
+        float wet = 1.-smoothstep(.26,3.8+rust.r*3.,world.y);
+        float bounce = smoothstep(.34,.88,-n.x)*(.077+.326*exp(-abs(world.y-17.)*.079));
+        float shine = dot(n,sunDir)+(crust-.67)*.26+.087*(mass.g-.5)+bounce;
+        float light = smoothstep(-.095,.568,shine);
+        float edge = exp(-1.62*max(0.,data.z));
+        vec3 shadow = vec3(.069,.122,.151)+vec3(.039,.039,.037)*b;
+        shadow += vec3(.058,.061,.063)*(crust-.47)*1.57;
+        shadow += vec3(.028,.031,.024)*(pits*patina+lip+family*.47);
         float polish = pow(max(0.,dot(reflect(-v,n),sunDir)),8.);
-        float rough = clamp(1.07*crust + .25*b + .22*patina - .39,0.,1.25);
-        vec3 lit = mix(vec3(.226,.106,.096),vec3(.995,.411,.229), rough);
-        lit += vec3(.355,.235,.122) * pow(pits,3.) * (.31+patina+polish);
-        lit += vec3(.24,.134,.07) * lip;
+        float rough = clamp(1.09*crust+.32*b+.125*patina+.17*family-.48,0.,1.24);
+        vec3 lit = mix(vec3(.179,.087,.093),vec3(.981,.367,.192),rough);
+        lit += vec3(.27,.214,.137)*pits*pits*(.33+patina+polish);
+        lit += vec3(.203,.09,.054)*lip;
         float exposure = exposureAt(world+n*1.382);
-        vec3 col = mix(shadow, lit, light*(.39+.61*exposure));
-        col *= (.78+.22*vein) * (1.-.64*line) * (.8+.2*smoothstep(.15,.55,crust));
-        col += vec3(.35,.168,.061) * edge * (.11+.77*light) * (.25+grit.r);
-        col += vec3(.087,.043,.027) * smoothstep(.84,1.,crust + .16*b);
-        col += vec3(.31,.142,.046)*smoothstep(.77,1.04,crust + .113*mass.r)*
-               smoothstep(-.095,.197,shine)*(.26+.74*grit.b);
-        col *= mix(vec3(.788,.834,.94),vec3(1.),exposure);
+        vec3 col = mix(shadow,lit,light*(.287+.713*exposure));
+        col *= (1.-.236*fissure)*(1.-.788*line*weathered)*(.793+.207*smoothstep(.176,.527,crust));
+        col *= mix(.812,1.11,smoothstep(.18,.75,bands.r+.21*family));
+        col += vec3(.313,.147,.058)*edge*(.082+.72*light)*(.21+grit.r);
+        col += vec3(.111,.078,.057)*smoothstep(.806,1.027,crust+.16*b);
+        col += vec3(.34,.186,.08)*smoothstep(.719,.958,crust+.103*mass.r)*
+               smoothstep(-.124,.225,shine)*(.26+.74*grit.b);
+        col *= mix(vec3(.772,.84,.931),vec3(1.),exposure);
+        // Dark waterline and isolated damp, light-catching flakes.
+        col *= mix(vec3(1.),vec3(.718,.814,.92),wet);
+        col += vec3(.078,.132,.136)*wet*edge;
+        float salt = smoothstep(.71,.91,.72*rust.r+.33*grit.g);
+        col += vec3(.124,.131,.118)*salt*(.53+.47*wet);
 
         float warm = pow(max(dot(-v,sunDir),0.),6.);
         float haze = 1. - exp(-pow(max(dist - 82.,0.)*.00423,1.14));

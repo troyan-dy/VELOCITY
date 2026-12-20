@@ -56,6 +56,7 @@ export const gates = [
 export interface Slab {
   x: number; z: number; y: number; yaw: number; w: number; d: number; h: number
   lean: number; pitch: number; seed: number
+  grade?: number
 }
 export const slabs: Slab[] = []
 function stone(x: number, z: number, w: number, d: number, h: number, yaw: number, lean: number, pitch = 0, y = -2) {
@@ -66,12 +67,12 @@ function stone(x: number, z: number, w: number, d: number, h: number, yaw: numbe
 stone(-74, -259, 27, 38, 122, 0.055, 0.457, -0.04)
 stone(-84, -394, 26, 24, 87, -0.028, 0.322, 0.04)
 stone(151, -325, 17, 32, 58, -0.389, -0.46, 0.04)
-stone(-38, -534, 14, 14, 64, 0.15, 0.28, 0, 12)
+stone(-38, -534, 14, 14, 64, 0.15, 0.28, 0, 16)
 stone(12, -593, 37, 45, 50, -0.58, 0.71)
 stone(202, -465, 22, 23, 60, 0.17, 0.47)
 stone(-.8, -302, 15, 17, 79, -.318, 0.28, 0.07, 52)
 stone(-50, -644, 12, 12, 43, -0.22, 0.29, -0.04)
-stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 12)
+stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 28)
 
 const rng = random(1317)
 function clear(x: number, z: number, margin: number) {
@@ -115,6 +116,24 @@ for (const sign of [-1, 1]) {
 
 // A fractured lintel catches the low sun behind the first three spans.
 stone(126,-679,38,33,39,.32,.787,-.116,34)
+
+// Two landmarks on the same sea. These spans join the existing leaning
+// piers, leaving the full water channel open even under the lower edge.
+function lintel(s: number, flank: number, width: number, depth: number, h: number,
+  level: number, grade: number, sweep=0) {
+  const p = at(s,flank)
+  slabs.push({x:p.x,z:p.z,y:level,yaw:-p.yaw+sweep,w:width,d:depth,h,grade,
+    lean:.084,pitch:-.027,seed:slabs.length+47})
+}
+lintel(1468,-41,64,16,15,24.3,.047,.034)
+lintel(1472,33,83,17.4,15,27.75,.047,.034)
+lintel(1469,-1,136,9.3,2.1,22.94,.047,.034)
+lintel(1471,-1,141,12,4.2,42.28,.047,.034)
+
+lintel(4050,-34,73,19,17,34,-.324,-.138)
+lintel(4047,41,46,22,18,32,.386,.134)
+lintel(4056,10,8,16,9,24,-.13,-.272)
+lintel(4049,18,5,8,4,19,.25,.631)
 
 // World coordinates use X east and -Z north. Lateral distance is positive
 // to the right of an observer looking down the route.

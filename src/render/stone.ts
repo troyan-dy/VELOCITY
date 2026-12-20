@@ -31,10 +31,11 @@ function append(batch: Batch, slab: Slab) {
     }
   }
   function point(u: number, v: number, t: number, along: number, edge: number): Corner {
-    const broken = seed>56 && seed%4===0
+    const broken = seed>56 && seed%4===0 && slab.grade===undefined
     const notch = broken ? Math.min(h*.26,fw*.945)*smooth((Math.abs(u-.27*v)/fw-.54)*2.1) : 0
     const top = h + sx * u + sz * v - notch
-    const rise = t * top + (y > 0 ? (1-t)*(v*.194-u*.534) : 0)
+    const rise = slab.grade===undefined ? t*top+(y>0 ? (1-t)*(v*.194-u*.534) : 0) :
+      t*h+slab.grade*u+.047*v
     if (broken && t>.76) {
       u -= Math.sign(u)*notch*.23*smooth((t-.76)/.24)
       v *= 1.-.065*smooth((t-.76)/.24)
@@ -45,7 +46,7 @@ function append(batch: Batch, slab: Slab) {
 
   const rows = Math.ceil(h / (seed < 58 ? 2.67 : 7))
   const corners = sides.map(([u, v]) => Array.from({length: rows + 1}, (_, row) => {
-    const chip = rng() < 0.19 ? Math.min(.123*fw,seed<56?.82:1.42) : .162
+    const chip = rng() < 0.19 ? Math.min(.123*fw,seed<56 ? .82 : 1.42) : .162
     return [u - Math.sign(u) * rng() * chip, v - Math.sign(v) * rng() * chip, row / rows]
   }))
 

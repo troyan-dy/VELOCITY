@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#122931">
+  <title>VELOCITY · Гонка над океаном</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2311272e' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23ff7845' d='M3 7h6l4 14L23 7h7L16 26H9z'/%3E%3C/svg%3E">
+</head>
+<body>
+  <main>
+    <canvas id="ocean" aria-label="Гонка над океаном"></canvas>
+    <div id="flash"></div>
+    <div id="hud" hidden>
+      <div id="cue"></div>
+      <div id="arrow" hidden></div>
+      <div id="dial">
+        <svg id="speed" viewBox="0 0 103 44" role="img"></svg>
+        <div id="charge" role="meter" aria-label="Запас ускорения" aria-valuemin="0" aria-valuemax="100">
+          <div></div>
+        </div>
+      </div>
+    </div>
+    <div id="panel" hidden>
+      <section>
+        <div class="brand"><i></i><i></i><i></i>VELOCITY</div>
+        <h1 id="heading">VELOCITY</h1>
+        <div id="controls">
+          <div><kbd>A</kbd><kbd>D</kbd> <span>или</span> <kbd>←</kbd><kbd>→</kbd> Поворот</div>
+          <div><kbd>Shift</kbd> Ускорение</div>
+          <p>Лети через центр арок, чтобы пополнять ускорение.<br>Пропуск ворот добавляет 2 секунды.</p>
+        </div>
+        <div id="result" hidden>
+          <strong id="total"></strong>
+          <div id="split"></div>
+          <div id="record"></div>
+        </div>
+        <button id="primary" type="button">Старт</button>
+        <div id="hints"><span><kbd>Esc</kbd> Пауза</span> <span><kbd>R</kbd> Заново</span>
+          <button type="button" id="sound"><kbd>M</kbd> <span>Звук включён</span></button>
+        </div>
+      </section>
+    </div>
+    <div id="loading" role="status">VELOCITY</div>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

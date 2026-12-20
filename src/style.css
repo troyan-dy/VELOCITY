@@ -1,0 +1,68 @@
+@font-face {
+  font-family: Exo;
+  src: url('@fontsource/exo-2/files/exo-2-latin-700-italic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: Exo;
+  src: url('@fontsource/exo-2/files/exo-2-cyrillic-700-italic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+  unicode-range: U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+:root { font-family: 'Segoe UI', sans-serif; color: #fffaf4; background: #0e2228; }
+* { box-sizing: border-box; }
+body { margin: 0; overflow: hidden; user-select: none; }
+main, canvas, #hud, #flash, #panel, #loading { position: absolute; inset: 0; width: 100%; height: 100%; }
+[hidden] { display: none !important; }
+#loading { display: grid; place-items:center; font: italic 700 5vw Exo,sans-serif; text-align:center; background:#0e2228; }
+#panel {
+  display:flex;
+  align-items:center;
+  padding: 5vh 0 5vh 7.5vw;
+  background: linear-gradient(90deg, #04151bec, #07151b9c 27%, #10202731 56%, transparent 85%),
+              linear-gradient(0deg,#03101460,transparent 52%);
+}
+section { font-size:clamp(14px,min(2.15vh,1.27vw),26px); text-shadow: 0 2px 6px #0005; }
+h1 { margin: .14em 0 .36em -.04em; font: italic 700 min(8.9vw,16.9vh)/1.1 Exo,sans-serif; letter-spacing:-.055em; }
+#panel[data-phase="ready"] h1 { transform-origin:left; transform: scaleX(1.13); }
+.brand { display:flex; align-items:center; font: italic 700 1.12em Exo,sans-serif; letter-spacing:.25em; color:#ffe7d4; }
+.brand i { width: .44em; height: .81em; background:#ff7845; transform:skewX(-31deg); margin-right:.15em; }
+.brand i:nth-child(2) { background:#ffac70; }
+.brand i:last-child { background:#fff1cf; margin-right: .9em; }
+#panel[data-phase="ready"] .brand { font-size:0; }
+#controls > div, #hints, #hints > span, #sound { display:flex; align-items:center; gap: .55em; }
+#controls > div { margin-block:.88em; font-weight:600; }
+#controls span { font-size:.86em; color:#c2d0d1; font-weight:400; }
+#controls p { margin: 1.62em 0 2em; color:#ebefed; line-height:1.55; font-size:.96em; }
+kbd { font:600 .85em 'Segoe UI',sans-serif; background:#edfafd12; border:1px solid #fcfbf987; border-radius:.28em; min-width:1.98em; text-align:center; padding: .23em .55em .32em; }
+button { color:inherit; border:0; background:none; cursor:pointer; padding:0; font:inherit; }
+#primary {
+  display:flex; align-items:center; justify-content:space-between; gap:2.4em;
+  color:#11252a; background:#fff5e3; padding:.78em 1.51em .84em 1.29em;
+  font:italic 700 1.22em Exo, sans-serif; text-transform:uppercase;
+  letter-spacing:.065em; clip-path: polygon(.68em 0,100% 0,calc(100% - .68em) 100%,0 100%);
+}
+#primary::after { content:'Enter ↵'; font: 600 .59em 'Segoe UI',sans-serif; color:#3e5356; text-transform:none; letter-spacing:.035em; }
+#primary:is(:hover,:focus-visible) { background:#ffae71; }
+#hints { margin-top: 2.65em; color: #d5e0de; gap: 1.68em; font-size:.82em; }
+#sound:hover { color: #ffb885; }
+#result { margin-bottom:2em; line-height:1.6; }
+#total { display:block; font:italic 700 3.8em/1.16 Exo,sans-serif; color:#fff9eb; }
+#split { margin: .69em 0; color:#d5e0de; }
+#record { font-weight:600; color:#94f4ff; }
+#dial { position:absolute; bottom:4.15vh; right:3.26vw; width:max(75px,7.56vw); filter:drop-shadow(0 1px 3px #011b23c9); }
+#speed { display:block; width:100%; overflow:visible; fill:white; }
+#charge { margin-top: 1vh; background:#ffffff40; height: max(2px,.34vh); transform:skewX(-24deg); }
+#charge div { height:100%; background:#8eefff; box-shadow:0 0 9px #0abbf7b0; transform-origin:left; }
+#hud[data-boost="true"] #charge div { background:#f7ffff; box-shadow:0 0 13px 1px #0af1fe; }
+#cue, #arrow { position:absolute; top:14%; left:50%; transform:translateX(-50%); font:italic 700 max(16px,2.4vh) Exo,sans-serif; text-align:center; text-transform:uppercase; letter-spacing:.13em; text-shadow:0 2px 4px #0c2123aa; }
+#arrow { top:38%; font-size:5vh; }
+#flash, #hud { pointer-events:none; }
+#flash { opacity:0; }
+@media (max-height:520px) {
+  section { font-size: 2.95vh; }
+  #controls p { margin:1em 0; }
+  #hints { margin-top:1.5em; }
+}

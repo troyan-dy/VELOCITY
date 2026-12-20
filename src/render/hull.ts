@@ -1,229 +1,242 @@
 import * as T from 'three'
-import { mix } from '../course.ts'
+import { clamp, mix, smooth } from '../course.ts'
+import type { Flight } from '../flight.ts'
 import type { Paint } from './maps.ts'
+import { mount } from './nozzle.ts'
+import {
+  Skin, alloy, between, brakeLight, carbon, glass, graphite, ivory, mesh,
+  quad, recess, red, ruby, section, spline, tungsten, underwing, vermilion,
+} from './skin.ts'
+import type { Surface, Vec } from './skin.ts'
+import { hullMaterial } from './enamel.ts'
 
-type V = [number, number, number]
-type Finish = [number, number, number, number]
-const porcelain: Finish = [.917, .804, .758, .42]
-const red: Finish = [.674, .071, .07, .42]
-const vermilion: Finish = [.922, .156, .063, .38]
-const carbon: Finish = [.068, .075, .096, .69]
-const shadow: Finish = [.026, .021, .034, .9]
-const titanium: Finish = [.222, .231, .244, .26]
-const alloy: Finish = [.443, .376, .318, .24]
-const glass: Finish = [.018, .078, .097, .12]
-const rib: Finish = [.115, .127, .133, .4]
-const liner: Finish = [.346, .031, .027, .61]
+function fuselage(body: Skin, sign: number) {
+  // Stations are half-width, roof height and distance behind the centre.
+  const stations: Vec[] = [
+    [.068,.282,-4.605],[.139,.356,-4.013],[.172,.38,-2.588],
+    [.202,.406,-1.49],[.251,.433,.36],[.287,.391,1.722],[.346,.317,2.833],
+  ]
+  const spine: Surface = (u,v) => {
+    const [w,h,z] = spline(stations,v)
+    const b = mix(.138,-.039,Math.sin(v*Math.PI*.54))
+    const y = h-b
+    return spline([
+      [0,h+.016,z],[w*.31*sign,h+.007,z],[w*.414*sign,h-.008,z],
+      [w*.476*sign,h-.037,z],[w*.731*sign,b+.474*y,z+.021*v],
+      [w*sign,b,z+.062*v],
+    ],u)
+  }
+  for(const [a,b,color] of [[0,.241,red],[.241,1,ivory]] as const) {
+    body.sheet(section(spine,0,.373,a,b),color,6,16,.003)
+    body.sheet(section(spine,.373,1,a,b),color,8,16,.005)
+  }
+  const belly: Surface = (u,v) => {
+    const [x,y,z] = spine(1,v)
+    return [x*(1-u),y-(.21+.171*Math.sin(v*Math.PI))*Math.sqrt(u),z-.117*u]
+  }
+  body.sheet(belly,carbon,8,26)
+  // Recessed mesh and a thin titanium rim close the tail between the engines.
+  const cap: Surface = (u,v) => between(spine(1-u,1),[0,-.077,2.771],v)
+  body.sheet(cap,carbon,19,3)
+  body.sheet((u,v)=>between(belly(u,1),[0,-.077,2.771],v),graphite,8,1)
+  const vent: Surface = (u,v) => [
+    sign*u*mix(.221,.134,v),-.018 + .135*v + u*u*.031,2.865-u*u*.005-.014*v,
+  ]
+  body.sheet(vent,mesh,12,4)
+  body.sheet(section(vent,0,1,.86,1.04),alloy,12,1)
+  body.sheet(section(vent,.89,1,0,.99),alloy,2,4)
+  body.sheet(section(vent,0,1,-.12,.025),tungsten,12,1)
 
-const lerp = (a: V, b: V, u: number): V => [mix(a[0], b[0], u), mix(a[1], b[1], u), mix(a[2], b[2], u)]
+  // Smoked curved deck glass, enclosed by slim swept blades on either side.
+  const deck: Surface = (u,v) => {
+    const x = mix(.093+.147*v, .335+.561*v, u)
+    const y = .123+.083*Math.sin(u*Math.PI)+.063*Math.sin(Math.PI*v)
+    return [x*sign,y,-3.858+4.098*v+u*.247]
+  }
+  body.sheet(deck,carbon,15,12)
+  body.sheet(section(deck,.052,.946,.044,.896),glass,14,12,.028)
+  for(const v of [.33,.595,.816,.916]) {
+    body.sheet((t,k)=>{
+      const p = deck(t,v+k*.009)
+      p[1]+=.032
+      return p
+    },graphite,12,1)
+  }
+  const blade: Surface = (u,v) => {
+    const x = .329 + v*mix(.286,.786,u)
+    const y = .304+.046*v+.096*Math.sin(v*Math.PI*.86) - .13*u*v
+    return [sign*x,y,-4.192+v*(3.74+.321*u)]
+  }
+  body.sheet(section(blade,0,.199),graphite,3,14)
+  body.panel(section(blade,.199,1),ivory,4,15,.006)
+  body.sheet((u,v)=>between(blade(1,v),deck(.9,v),u),ruby,1,14)
+  body.sheet((u,v)=>between(blade(0,v),deck(.67,v),u),carbon,1,14)
 
-// Hard-surface construction. Slightly inset, bevelled plate edges leave real
-// panel gaps above a continuous darker structural skin.
-class Hull {
-  positions: number[] = []
-  paint: number[] = []
-
-  tri(a: V, b: V, c: V, finish: Finish) {
-    this.positions.push(...a, ...b, ...c)
-    for (let k = 0; k < 3; k++) this.paint.push(...finish)
-  }
-  quad(a: V,b: V,c: V,d: V,f: Finish) {
-    this.tri(a,b,c,f)
-    this.tri(c,d,a,f)
-  }
-  plate(vertices: V[], color: Finish, rise = .015, gap = .008) {
-    const center: V = [0,0,0]
-    for (const p of vertices) for (let i = 0; i < 3; ++i) center[i] += p[i] / vertices.length
-    const base = vertices.map(p => lerp(p, center, gap))
-    const top = base.map(p => {
-      const t = lerp(p,center,.023)
-      t[1] += rise
-      return t
-    })
-    for (let i = 0; i < top.length; ++i) {
-      const j = (i + 1) % top.length
-      this.quad(base[i],base[j],top[j],top[i],color)
-      if (i > 0 && j) this.tri(top[0],top[i],top[j],color)
-    }
-  }
-
-  // Axial contour of the nacelle, nozzle bell and recessed metal liner.
-  lathe(x: number, y: number, profile: [number, number, Finish][], segments = 48) {
-    for(let i = 1; i < profile.length; ++i) {
-      const [za,ra] = profile[i-1], [zb,rb,mat] = profile[i]
-      const point = (z: number, r: number, a: number): V =>
-        [x + r * Math.cos(a), y + r * Math.sin(a), z]
-      for(let j = 0; j < segments; ++j) {
-        const a = j / segments * 2 * Math.PI, b = (j+1) / segments * 2 * Math.PI
-        this.quad(point(za,ra,a),point(za,ra,b),point(zb,rb,b),point(zb,rb,a),mat)
-      }
-    }
-  }
-  done() {
-    const g = new T.BufferGeometry()
-    g.setAttribute('position', new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('enamel', new T.Float32BufferAttribute(this.paint,4))
-    g.computeVertexNormals()
-    return g
-  }
+  // The structural skin closes the space between the spine and turbine bays.
+  body.sheet((u,v)=>{
+    const w = mix(.344,.809,Math.sin(v*Math.PI*.57))
+    return [sign*mix(.056,w,u),-.068-.068*u-.074*Math.sin(v*Math.PI),-3.838+6.534*v]
+  },graphite,8,19)
+  body.sheet(quad([sign*.092,-.069,2.695],[sign*.681,-.128,2.693],
+    [sign*.675,.136,2.649],[sign*.09,.149,2.69]),carbon,8,3)
 }
 
-function spine(mesh: Hull, sign: number) {
-  // z, half width, summit, skirt
-  const stations = [
-    [-4.62,.075,.274,.14], [-4.09,.131,.362,.12], [-2.84,.177,.383,.017],
-    [-2.06,.199,.394,-.04], [-.13,.263,.421,-.111],
-    [1.73,.311,.392,-.084], [2.78,.342,.314,-.016],
+function turbineBay(body: Skin, sign: number) {
+  const x = sign*mount.x
+  body.ring(x,mount.y,[-2.5,.061],[-1.42,.263],carbon)
+  body.ring(x,mount.y,[-1.42,.263],[.228,.337],graphite)
+  body.ring(x,mount.y,[.228,.337],[2.542,.337],carbon)
+  const front: Vec[] = [
+    [.226,.141,-.068],[.475,.251,-.137],[.62,.286,-.213],[.702,.31,-.316],
+    [.85,.324,-.382],[1.08,.251,-.5],[1.317,.164,-.579],[1.572,.092,-.273],
   ]
-  function contour([z,w,h,b]: number[]): V[] {
-    return [[0,h+.012,z],[w*.32*sign,h,z],[w*.45*sign,h-.029,z],[w*sign,b,z],
-      [w*.54*sign,b-.096,z],[0,b-.148,z]]
+  const back: Vec[] = [
+    [.342,.034,2.693],[.527,.353,2.7],[.625,.394,2.696],[.688,.404,2.691],
+    [.863,.39,2.629],[1.075,.353,2.515],[1.316,.278,2.394],[1.572,.16,2.216],
+  ]
+  const cover: Surface = (u,v) => {
+    const p = between(spline(front,u),spline(back,u),v)
+    p[0] *= sign
+    p[1] += .053*Math.sin(v*Math.PI)*Math.sin(u*Math.PI)
+    p[2] += .092*Math.sin(v*Math.PI)*u
+    return p
   }
-  for (let i = 1; i < stations.length; ++i) {
-    const a = contour(stations[i-1]), b = contour(stations[i])
-    for (let j = 0; j < a.length-1; ++j) {
-      const face = [a[j],a[j+1],b[j+1],b[j]]
-      mesh.quad(face[0],face[1],face[2],face[3],j < 3 ? alloy : carbon)
-      if (j < 3) mesh.plate(face, i < 3 ? (j === 0 ? vermilion : red) : porcelain,.006,.003)
-    }
+  body.panel(section(cover,0,3/7),ruby,13,16,.012)
+  body.panel(section(cover,3/7,.674),red,8,16,.009)
+  body.panel(section(cover,.674,1,0,.299),red,9,5,.008)
+  body.panel(section(cover,.674,1,.299,1),sign<0 ? ivory:red,9,10,.008)
+  // The cowling rolls under into the intake. The edge remains in shadow
+  // even when a glancing sunset highlight traverses the top of the panel.
+  const trailing: Surface = (u,v) => {
+    const p = cover(u,1)
+    p[1] -= .033*v
+    p[2] += .015*Math.sin(v*Math.PI)-.011*v
+    return p
   }
-  const end = contour(stations[stations.length-1])
-  for (let j = 0; j < end.length-1; j++) mesh.tri(end[j],end[j+1],[0,.12,2.781],carbon)
-  mesh.quad([0,-.027,2.79],[sign*.195,-.006,2.79],[sign*.149,.076,2.79],[0,.086,2.79],titanium)
-  mesh.quad([0,.076,2.79],[sign*.154,.062,2.79],[sign*.145,.085,2.794],[0,.093,2.794],alloy)
-
-  // Recessed tinted deck, longitudinal cooling vanes, small white delta fins.
-  const a: V = [sign*.106,.213,-3.96], b: V = [sign*.37,.194,-3.7]
-  const c: V = [sign*1.032,.18,-.36], d: V = [sign*.25,.181,.94]
-  mesh.quad(a,b,c,d,carbon)
-  mesh.plate([a,b,c,d],glass,.052,.09)
-  for (let i = 0; i < 8; ++i) {
-    const t = .25 + i*.073
-    mesh.plate([lerp(a,d,t),lerp(b,c,t),lerp(b,c,t+.023),lerp(a,d,t+.023)],rib,.063,.17)
+  body.sheet(trailing,underwing,29,4)
+  const liner: Surface = (u,v) => {
+    const p = trailing(u,1), dx = Math.abs(p[0])-mount.x
+    const base = mix(mount.y-.239*Math.max(0,1-Math.abs(dx)/.674),.067,smooth((dx-.15)/.601))
+    return [p[0],mix(p[1],base,v),p[2]-.064*v]
   }
-  const tip: V = [sign*.344,.325,-4.192], tail: V = [sign*1.02,.296,-.46]
-  mesh.tri(tip,[sign*.51,.17,-.28],tail,carbon)
-  mesh.plate([tip,[sign*.619,.385,-.88],tail],porcelain,.01,.004)
-  mesh.tri(tip,[sign*1.117,.143,-.23],tail,liner)
-  mesh.plate([[sign*.62,.385,-.88],[sign*.83,.297,-.04],tail],red,.008,.003)
+  body.sheet(liner,graphite,27,6)
+  // An inset red return and a dark recess under the outer shoulder.
+  body.sheet((u,v)=>{
+    const p = liner(.68+.32*u,.052+.12*v)
+    p[2]+=.004
+    return p
+  },underwing,12,1)
+  body.sheet((u,v)=>between(cover(u,0),[x,.01,-1.507],v),graphite,20,1)
+  body.sheet((u,v)=>between(cover(0,v),[x,-.244,cover(0,v)[2]],u),recess,1,14)
+  body.sheet((u,v)=>between(cover(1,v),[x,-.247,cover(1,v)[2]],u),graphite,1,14)
+  return (v: number)=>cover(1,v)
 }
 
-function turbine(mesh: Hull, sign: number) {
-  mesh.lathe(sign*.824,-.049,[
-    [-2.54,.079,shadow],[-1.28,.281,rib],[.61,.356,carbon],
-    [2.14,.353,carbon],[2.43,.352,shadow],[2.531,.339,rib],
-  ])
-  const sections = [
-    [-1.57,.20,.307,.65,.87,.146,1.172,.02],
-    [-.49,.231,.39,.69,1.01,.31,1.345,.094],
-    [1.19,.291,.399,.689,1.15,.307,1.541,.135],
-    [2.29,.336,.383,.68,1.19,.313,1.661,.148],
-    [2.71,.365,.369,.654,1.08,.306,1.588,.147],
+
+function wing(body: Skin, sign: number, root: (v: number)=>Vec) {
+  const shape: Surface = (u,v) => {
+    const [,base,z] = root(v)
+    const span = 1.826
+    const front = -.273 + (.912*u+.088*u*u)*3.58
+    const back = 2.216 + .711*u + .396*u*u
+    const tip = -.328+.016*(1-v)
+    const profile = .061*Math.sin(Math.PI*v)*(1-u)*Math.sin(Math.PI*Math.sqrt(u))
+                 + .088*(1-v)*Math.sin(u*Math.PI)
+    return [
+      sign*(1.572+span*u+.09*(1-v)*Math.sin(u*Math.PI)),mix(base,tip,u**1.268)+profile,
+      mix(front,back,v)+(z-mix(-.273,2.216,v))*(1-u),
+    ]
+  }
+  const split = .339
+  body.panel(section(shape,0,.526,0,split),ivory,15,7,.009)
+  body.panel(section(shape,.526,1,0,split),ivory,15,7,.007)
+  body.panel(section(shape,0,1,split,.637),sign>0 ? red:ivory,24,7,.007)
+  const cut = .781
+  body.panel(section(shape,cut,1,.637,1),sign>0 ? ruby:ivory,9,7,.005)
+  const flapArea = section(shape,0,cut,.637,1)
+  const pocket: Surface = (u,v) => {
+    const p = flapArea(u,v)
+    p[1] -= .046*(1-.64*u)
+    return p
+  }
+  body.sheet(pocket,recess,24,7)
+  body.sheet(section(pocket,0,1,.93,1),underwing,24,2)
+  for(const u of [.071,.21,.56,.854]) {
+    body.sheet((a,v)=>{
+      const p = pocket(u+a*.024,v*.804)
+      p[1]+=.008
+      return p
+    },tungsten,1,4)
+  }
+  const lower: Surface = (u,v) => {
+    const p = shape(u,v)
+    p[1] -= (.129*(1-u)+.005)*(.616+.48*Math.sin(v*Math.PI*.866))
+    return p
+  }
+  body.sheet(lower,graphite,24,9)
+  body.sheet((u,v)=>between(shape(u,0),lower(u,0),v),underwing,24,1)
+  body.sheet((u,v)=>between(lower(u,1),shape(u,1),v*(u<cut?.608:1)),underwing,24,1)
+
+  // Slender, upturned fences start ahead of the leading edge and stop at
+  // the nacelle shoulders.
+  const fence: Surface = (u,v) => [
+    sign*(1.033+v*(.187+.427*u)),
+    .191+.087*Math.sin(v*Math.PI*.92)-.137*u*v,
+    -2.19+v*(1.59+.411*u),
   ]
-  function points([z,inner,top,middle,outer,ridge,edge,bottom]: number[]): V[] {
-    return [[sign*inner,.002,z],[sign*middle,top,z],[sign*outer,ridge,z-.095],
-      [sign*edge,bottom,z-.36],[sign*edge*.94,bottom-.147,z-.36],[sign*.881,-.351,z-.055],[sign*.47,-.176,z]]
+  body.panel(fence,vermilion,4,9,.008)
+  body.sheet((u,v)=>between(fence(0,v),[sign*1.03,.095,fence(0,v)[2]],u),carbon,1,8)
+  body.sheet((u,v)=>between(fence(1,v),[sign*.883,.036,fence(1,v)[2]],u),underwing,1,8)
+
+  const moving = new Skin()
+  moving.panel(flapArea,sign>0?red:ivory,18,6,.007)
+  const backSide: Surface = (u,v) => {
+    const p = flapArea(u,v)
+    p[1]-=.033*(1-.6*u)
+    return p
   }
-  for (let k = 1; k < sections.length; ++k) {
-    const a = points(sections[k-1]), b = points(sections[k])
-    for(let j = 0; j < a.length - 1; ++j) {
-      mesh.quad(a[j],a[j+1],b[j+1],b[j],j < 3 ? liner : carbon)
-      if (j < 3) {
-        const col = j === 0 ? red : j === 1 ? (sign > 0 && k === 2 ? vermilion : red)
-          : sign < 0 && k > 1 ? porcelain : red
-        mesh.plate([a[j],a[j+1],b[j+1],b[j]],col,.018,.012)
-      }
-    }
-  }
-  const back = points(sections[sections.length-1])
-  for (let j = 0; j < back.length - 1; j++)
-    mesh.tri(back[j],back[j+1],[sign*.824,-.041,2.755],shadow)
+  moving.sheet(backSide,graphite,18,6)
+  moving.sheet((u,v)=>between(flapArea(u,1),backSide(u,1),v),ruby,18,1)
+  moving.sheet((u,v)=>between(flapArea(0,u),backSide(0,u),v),underwing,4,1)
+  moving.sheet((u,v)=>between(flapArea(1,u),backSide(1,u),v),underwing,4,1)
+  moving.sheet((u,v)=>{
+    const p = between(flapArea(.11+.58*u,1),backSide(.11+.58*u,1),.247+v*.49)
+    p[2]+=.004
+    return p
+  },brakeLight,15,1)
+
+  const pivot = new T.Vector3(...flapArea(0,0))
+  const axis = new T.Vector3(...flapArea(1,0)).sub(pivot).normalize()
+  const geo = moving.geometry().translate(-pivot.x,-pivot.y,-pivot.z)
+  return {pivot,axis,geo,sign}
 }
 
-function wing(mesh: Hull, sign: number) {
-  // Spans swept back along the engine housings into a knife-edge tip.
-  const stations = [
-    [.98, -2.01,.153, 2.32,.128,.26,.162],
-    [1.39,-1.08,.137,2.265,.184,.259,.142],
-    [1.645,-.21,.09,2.169,.151,.208,.114],
-    [2.37,1.031,-.052,2.596,.033,.106,.081],
-    [2.957,2.029,-.158,2.931,-.119,-.045,.047],
-    [3.375,3.30,-.349,3.309,-.353,-.347,.003],
-  ]
-  const cross = ([x,z0,y0,z1,y1,h,t]: number[]): V[] => [
-    [sign*x,y0,z0],[sign*x,h-.17*t,mix(z0,z1,.232)],
-    [sign*x,h,mix(z0,z1,.32)],[sign*x,y1,z1],
-    [sign*x,y1-t,z1-.34*t],[sign*x,h-1.42*t,mix(z0,z1,.36)],
-  ]
-  for (let i = 1; i < stations.length; ++i) {
-    const a = cross(stations[i-1]), b = cross(stations[i])
-    for(let j = 0; j < a.length; ++j) {
-      const k = (j+1)%a.length
-      mesh.quad(a[j],b[j],b[k],a[k],j === 3 ? liner : carbon)
-      if (j >= 3) continue
-      const color = j === 0 && i < 3 ? red :
-              j === 1 && i === 2 ? vermilion : j === 2 && sign > 0 && i < 5 ? red : porcelain
-      mesh.plate([a[j],b[j],b[k],a[k]],color,i === 5 ? .003 : .012,.006)
-    }
-  }
-  mesh.plate([[sign*.963,.155,-2.059],[sign*1.31,.284,-.261],[sign*1.626,.158,-.075]],red,.014)
-  mesh.tri([sign*.964,.155,-2.059],[sign*1.049,.174,-.426],[sign*1.31,.284,-.261],shadow)
-}
+export class Airframe extends T.Group {
+  private elevons: {part:T.Mesh; axis:T.Vector3; sign:number}[] = []
+  private material: T.ShaderMaterial
 
-export function makeHull(paint: Paint) {
-  const mesh = new Hull()
-  for (const s of [-1,1]) {
-    spine(mesh,s)
-    turbine(mesh,s)
-    wing(mesh,s)
+  constructor(paint: Paint) {
+    super()
+    this.material = hullMaterial(paint)
+    const shell = new Skin()
+    for (const sign of [-1,1]) {
+      fuselage(shell,sign)
+      const root = turbineBay(shell,sign)
+      const {geo,pivot,axis} = wing(shell,sign,root)
+      const part = new T.Mesh(geo,this.material)
+      part.position.copy(pivot)
+      this.add(part)
+      this.elevons.push({part,axis,sign})
+    }
+    this.add(new T.Mesh(shell.geometry(),this.material))
   }
-  return new T.Mesh(mesh.done(), new T.ShaderMaterial({
-    uniforms: paint, side: T.DoubleSide,
-    vertexShader: `
-      attribute vec4 enamel;
-      varying vec3 world, nrm, local;
-      varying vec4 coat;
-      void main(){
-        coat = enamel;
-        nrm = mat3(modelMatrix)*normal;
-        local = position;
-        world = (modelMatrix*vec4(position,1.)).xyz;
-        gl_Position = projectionMatrix * viewMatrix * vec4(world,1.);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 sunDir;
-      uniform vec4 nozzles[2];
-      uniform sampler2D noiseMap;
-      varying vec3 world, nrm, local;
-      varying vec4 coat;
-      void main() {
-        vec3 n = normalize(nrm);
-        vec3 view = normalize(cameraPosition - world);
-        if(dot(n,view)<0.) n=-n;
-        vec3 r = reflect(-view,n);
-        float sky = smoothstep(-.19,.48,n.y);
-        float direct = max(0.,dot(n,sunDir));
-        float spec = max(0.,dot(r,sunDir));
-        float fresnel = pow(1.-abs(dot(n,view)),3.);
-        vec3 light = mix(vec3(.293,.327,.418), vec3(.944,.826,.824),sky);
-        light += vec3(.64,.354,.192)*direct;
-        float metal = 1.-coat.w;
-        vec3 env = mix(vec3(.013,.083,.101),vec3(.454,.171,.129), smoothstep(-.2,.3,r.y));
-        vec3 col = coat.rgb * light;
-        col += env * (.093 + .42*fresnel)*metal;
-        col += vec3(1.,.616,.342) * pow(spec,9.) * (.153+.59*fresnel)*metal;
-        col += vec3(1.,.831,.583) * pow(spec,51.+metal*183.) * (1.38+fresnel)*metal;
-        col += vec3(.96,.72,.56) * pow(spec,248.) * metal*.86;
-        float gap = smoothstep(.008,.137,abs(abs(local.x)-.336));
-        col *= mix(.64+.36*gap,1.,smoothstep(.15,.43,local.y));
-        vec4 nozzle = local.x<0. ? nozzles[0] : nozzles[1];
-        vec3 lightDir = nozzle.xyz-world;
-        float bounce = nozzle.w/(1.+12.*dot(lightDir,lightDir));
-        col += vec3(.006,.173,.264)*bounce*(.41+max(0.,dot(n,normalize(lightDir))));
-        col += .021*(texture2D(noiseMap,local.xz*.87).g-.5);
-        gl_FragColor = vec4(col,1.);
-      }
-    `,
-  }))
+
+  update(f: Flight) {
+    for(const {part,sign,axis} of this.elevons) {
+      const turn = clamp(sign*(f.rate*.132+f.bank*.115),-.113,.213)
+      const angle = f.brake*.584 + turn*(1-.71*f.brake)
+      part.quaternion.setFromAxisAngle(axis,-sign*angle)
+    }
+    this.material.uniforms.braking.value = f.brake
+  }
 }

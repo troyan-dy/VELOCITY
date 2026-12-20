@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { clamp } from '../course.ts'
 import type { Flight } from '../flight.ts'
-import { makeHull } from './hull.ts'
+import { Airframe } from './hull.ts'
 import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
 import { Propulsion } from './propulsion.ts'
@@ -15,7 +15,7 @@ export class World {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58,2,.095,2100)
   private materials = paint()
-  private ship = makeHull(this.materials)
+  private ship = new Airframe(this.materials)
   private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
@@ -35,8 +35,8 @@ export class World {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
     }
-    this.ship.layers.enable(0)
-    this.engines.metal.traverse(child=>child.layers.enable(0))
+    this.ship.traverse(child=>child.layers.enable(0))
+    this.engines.fire.traverse(child=>child.layers.set(1))
     this.camera.layers.enable(1)
     this.resize()
   }
@@ -87,6 +87,7 @@ export class World {
     camera.position.set(pose.x - Math.sin(a)*follow, f.camHeight, pose.z + Math.cos(a)*follow)
     camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
+    this.ship.update(f)
     this.engines.update(f)
     this.wake.update(f,pixels,this.quality)
     this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course,f.speed)

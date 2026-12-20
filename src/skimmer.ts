@@ -121,13 +121,13 @@ export class Skimmer {
 
     // Lift on the inside wing rises ahead of the roll. A damped suspension
     // tracks the water and prevents the wingtip from clipping a wave crest.
-    const hover = 1.035 + .48*(front+aft) + .038*Math.sin(this.time*3.35)
+    const hover = 1.09 + .48*(front+aft) + .038*Math.sin(this.time*3.35)
     const lift = b*.85 + 2.7*b*b + Math.max(0,Math.sign(this.bank)*this.rollSpeed)*.27
     this.vertical += ((hover+lift-this.height)*161 - 19.8*this.vertical)*dt
     this.height += this.vertical*dt
     const tip = 3.375*Math.sin(b) + .353*Math.cos(b) + 3.31*Math.sin(this.pitch)
     this.height = Math.max(this.height,tip+.245)
-    this.camHeight = damp(this.camHeight,3.54+(this.height-1.03)*.65,7,dt)
+    this.camHeight = damp(this.camHeight,3.54+(this.height-1.09)*.65,7,dt)
     this.camYaw += angle(this.course+this.slip*.41+this.rate*.065-this.camYaw)*(1-Math.exp(-10*dt))
     this.camRoll = damp(this.camRoll,this.bank*.114,5.9,dt)
   }

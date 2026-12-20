@@ -112,13 +112,17 @@ function boot() {
   if (stepped || params.has('metrics')) {
     // Read-only observation of the running game. Stepping below uses the same
     // input sampler, fixed tick, camera, shaders, audio and HUD as real time.
+    const telemetry = () => ({
+      phase:f.phase,time:f.time,s:f.s,side:f.side,lateral:f.lateral,bank:f.bank,
+      x:f.x,y:f.height,z:f.z,yaw:f.yaw,course:f.course,rate:f.rate,pitch:f.pitch,brake:f.brake,
+      next:f.next,speed:f.speed,energy:f.energy,centered:f.centered,misses:f.misses,
+      hits:f.hits,total:f.total,notice:f.notice,
+    })
+    Object.defineProperty(window,'flightData',{get:telemetry})
     Object.defineProperty(window,'velocity',{get() {
       const ms = [...frames].sort((a,b)=>a-b)
       return {
-        phase:f.phase,time:f.time,s:f.s,side:f.side,lateral:f.lateral,bank:f.bank,
-        x:f.x,y:f.height,z:f.z,yaw:f.yaw,course:f.course,rate:f.rate,pitch:f.pitch,brake:f.brake,
-        next:f.next,speed:f.speed,energy:f.energy,centered:f.centered,misses:f.misses,
-        hits:f.hits,total:f.total,sound:sound.status,notice:f.notice,...world.stats,
+        ...telemetry(),sound:sound.status,...world.stats,
         frames:ms.length,fps:ms.length*1000/ms.reduce((a,b)=>a+b,0),
         p95:ms[Math.floor(ms.length*.95)],maxMs:ms.at(-1),
       }

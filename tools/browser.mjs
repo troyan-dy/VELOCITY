@@ -189,7 +189,8 @@ try {
   check('full circle without a forced correction',s.yaw>Math.PI*2 && s.hits===0 && s.next===0,s)
   async function runRace(record=false) {
     let held = ''
-    const shots = [[1150,'boost'],[2600,'slalom'],[6300,'finish-line']]
+    const shots = [[710,'motion'],[1150,'boost'],[2250,'strait'],[2600,'slalom'],
+      [3180,'bend'],[4780,'return'],[6340,'final-gate']]
     for (let i=0; i<1140; ++i) {
       const current = await state()
       if (current.phase!=='flying') break
@@ -250,44 +251,46 @@ try {
   await page.close()
   if (!quick) await liveRace()
   async function liveRace() {
-  const live = await ctx.newPage()
-  watch(live)
-  await live.setViewportSize({width:1920,height:1080})
-  await live.goto(url+'?metrics')
-  await live.locator('#panel').waitFor({timeout:8500})
-  await live.keyboard.press('Enter')
-  const liveState = () => live.evaluate(()=>window.velocity)
-  const photos = [[710,'motion'],[2250,'strait'],[3180,'bend'],[4780,'return'],[6340,'final-gate']]
-  let held = '', burning = false
-  const until = Date.now()+100_000
-  while (Date.now()<until) {
-    const current = await liveState()
-    if(current.phase!=='flying') break
-    if(photos.length && current.s>=photos[0][0]) {
-      const [,name] = photos.shift()
-      await live.screenshot({path:dir+'/'+name+'.png'})
-      report.records[name]=current
+    const live = await ctx.newPage()
+    watch(live)
+    await live.setViewportSize({width:1920,height:1080})
+    await live.goto(url+'?metrics')
+    await live.locator('#panel').waitFor({timeout:8500})
+    await live.keyboard.press('Enter')
+    // Screenshots and statistics are collected out of the input loop. Image
+    // capture can delay the next key release for hundreds of milliseconds.
+    const liveState = () => live.evaluate(()=>window.flightData)
+    const samples = []
+    let held = '', burning = false, previousTime = 0
+    const until = Date.now()+100_000
+    while (Date.now()<until) {
+      const current = await liveState()
+      if(current.phase!=='flying') break
+      const {axis} = aim(current,.04,.32)
+      const desired = axis<0 ? 'a' : axis>0 ? 'd' : ''
+      if (held!==desired) {
+        if (held) await live.keyboard.up(held)
+        if (desired) await live.keyboard.down(desired)
+        held = desired
+      }
+      const useBoost = (current.s>1010 && current.s<1850) || current.s>5620
+      if (burning!==useBoost) {
+        if (useBoost) await live.keyboard.down('Shift')
+        else await live.keyboard.up('Shift')
+        burning = useBoost
+      }
+      samples.push(current.time-previousTime)
+      previousTime = current.time
+      await live.waitForTimeout(155)
     }
-    const {axis} = aim(current,.04,.32)
-    const desired = axis<0 ? 'a' : axis>0 ? 'd' : ''
-    if (held!==desired) {
-      if (held) await live.keyboard.up(held)
-      if (desired) await live.keyboard.down(desired)
-      held = desired
+    const metrics = await live.evaluate(()=>window.velocity)
+    report.records.inputIntervals = {
+      averageMs:1000*samples.reduce((a,b)=>a+b,0)/samples.length, maxMs:1000*Math.max(...samples),
     }
-    const useBoost = (current.s>1010 && current.s<1850) || current.s>5620
-    if (burning!==useBoost) {
-      if (useBoost) await live.keyboard.down('Shift')
-      else await live.keyboard.up('Shift')
-      burning = useBoost
-    }
-    await live.waitForTimeout(155)
-  }
-  const metrics = await liveState()
-  await live.screenshot({path:dir+'/live-finish.png'})
-  check('real-time production build',metrics.phase==='finished' && metrics.next===gates.length &&
-    metrics.frames>60,metrics)
-  await live.close()
+    await live.screenshot({path:dir+'/live-finish.png'})
+    check('real-time production build',metrics.phase==='finished' && metrics.next===gates.length &&
+      metrics.frames>60,metrics)
+    await live.close()
   }
 } catch(error) {
   report.faults.push(String(error.stack||error))

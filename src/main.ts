@@ -111,7 +111,7 @@ function boot() {
         phase:f.phase,time:f.time,s:f.s,side:f.side,lateral:f.lateral,bank:f.bank,
         x:f.x,y:f.height,z:f.z,yaw:f.yaw,course:f.course,rate:f.rate,pitch:f.pitch,brake:f.brake,
         next:f.next,speed:f.speed,energy:f.energy,centered:f.centered,misses:f.misses,
-        hits:f.hits,total:f.total,sound:sound.status,...world.stats,
+        hits:f.hits,total:f.total,sound:sound.status,notice:f.notice,...world.stats,
         frames:ms.length,fps:ms.length*1000/ms.reduce((a,b)=>a+b,0),
         p95:ms[Math.floor(ms.length*.95)],maxMs:ms.at(-1),
       }

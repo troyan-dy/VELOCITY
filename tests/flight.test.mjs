@@ -152,3 +152,20 @@ test('crossing the extension of a gate far out at sea does not advance the race'
   assert.ok(f.s < gates[0].s-80)
   assert.equal(f.next,0)
 })
+
+test('a glancing strike sheds speed but retains position and deflects once', () => {
+  const f=fly(flight(),1)
+  fly(f,.35,-1)
+  const before=fly(f,2.65).pose
+  assert.ok(before.x< -45 && before.yaw<0)
+  fly(f,.05)
+  assert.equal(f.hits,1)
+  assert.equal(f.notice,'graze')
+  assert.ok(f.strike.impulse<.35)
+  assert.ok(Math.hypot(f.x-before.x,f.z-before.z)<5.5)
+  assert.ok(f.course>0 && f.course<.24 && f.speed>55 && f.speed<80)
+  fly(f,.8)
+  assert.equal(f.hits,1)
+  assert.ok(f.side< -22 && f.x< -36)
+  assert.equal(contact(f.x,f.z,f.yaw),0)
+})

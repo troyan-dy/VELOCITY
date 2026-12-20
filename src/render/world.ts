@@ -6,6 +6,7 @@ import { makeMist, makeSurf } from './coast.ts'
 import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
 import { Lens } from './lens.ts'
+import { Impact } from './impact.ts'
 import { Propulsion } from './propulsion.ts'
 import { makeRings } from './rings.ts'
 import { cloudField, makeSky } from './sky.ts'
@@ -23,6 +24,7 @@ export class World {
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
   private lens = new Lens()
+  private impact = new Impact()
   private rings = makeRings(this.materials)
   private height = 0
   private quality = 1
@@ -39,7 +41,7 @@ export class World {
     this.scene.add(makeSky(this.materials),stones,this.rings.group,makeMist(this.materials))
     this.ship.add(this.engines.metal,this.engines.fire)
     // Only the environment goes into the mirror. Both passes share the same scene.
-    for (const part of [this.ship,this.wake.group,this.ocean.mesh,makeSurf(this.materials)]) {
+    for (const part of [this.ship,this.wake.group,this.ocean.mesh,makeSurf(this.materials),this.impact.mesh]) {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
     }
@@ -102,6 +104,15 @@ export class World {
     const follow = 11.6 + f.boost*.24
     camera.position.set(f.x - Math.sin(a)*follow, f.camHeight, f.z + Math.cos(a)*follow)
     camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
+    const strike = flight.strike
+    this.impact.update(strike,f.time)
+    if(strike && f.time>=strike.when && f.time-strike.when<.36) {
+      const age = f.time-strike.when
+      const kick = Math.sin(age*35)*Math.exp(-age*10)*(.7+.9*strike.impulse)
+      const direction = strike.nx*Math.cos(a)+strike.nz*Math.sin(a)
+      camera.position.y += .093*kick
+      camera.rotation.z += .026*kick*direction
+    }
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
     this.ship.update(f)
     this.engines.update(f)

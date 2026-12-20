@@ -83,9 +83,9 @@ export function dashboard(f: Flight) {
   $('#charge').setAttribute('aria-valuenow',String(Math.round(f.energy*100)))
   hud.dataset.boost = String(f.boost>.45)
   const age = f.time-f.noticeAt
-  const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',return:'Возврат',gate:'',finish:''}
+  const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',graze:'Касание',return:'Возврат',gate:'',finish:''}
   const positive = f.notice === 'center'
-  const warning = f.notice === 'miss' || f.notice === 'impact'
+  const warning = f.notice === 'miss' || f.notice === 'impact' || f.notice === 'graze'
   const gate = gates[f.next]
   const dx = gate.x-f.x, dz = gate.z-f.z
   const distance = Math.hypot(dx,dz)

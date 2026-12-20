@@ -159,19 +159,52 @@ const probes = [
   [-3.16,-3.02,.31], [3.16,-3.02,.31],
 ]
 
-export function contact(x: number, z: number, yaw = 0, bank = 0, height = 1) {
+export interface Collision {
+  id: number
+  x: number; y: number; z: number
+  nx: number; nz: number
+  depth: number
+}
+
+export function collision(x: number, z: number, yaw = 0, bank = 0, height = 1): Collision | null {
   const c = Math.cos(yaw), s = Math.sin(yaw)
   const roll = Math.cos(bank), tilt = Math.sin(bank)
+  let deepest: Collision | null = null
   for (const rock of reefs) {
     if (Math.abs(x-rock.x)>rock.reach || Math.abs(z-rock.z)>rock.reach) continue
     for (const [wing, nose, radius] of probes) {
       const h = height - tilt*wing - rock.y
-      const dx = x + s*nose + c*wing*roll - rock.x - h*rock.lean
-      const dz = z - c*nose + s*wing*roll - rock.z - h*rock.pitch
-      const gapX = Math.max(0, Math.abs(dx*rock.cos-dz*rock.sin) - rock.w*.5)
-      const gapZ = Math.max(0, Math.abs(dx*rock.sin+dz*rock.cos) - rock.d*.5)
-      if (gapX*gapX + gapZ*gapZ < radius*radius) return rock.seed
+      const px = x + s*nose + c*wing*roll, pz = z - c*nose + s*wing*roll
+      const dx = px - rock.x - h*rock.lean, dz = pz - rock.z - h*rock.pitch
+      const u = dx*rock.cos-dz*rock.sin, v = dx*rock.sin+dz*rock.cos
+      const a = u - clamp(u,-rock.w*.5,rock.w*.5)
+      const b = v - clamp(v,-rock.d*.5,rock.d*.5)
+      if (a*a+b*b >= radius*radius) continue
+      const dist = Math.hypot(a,b)
+      let horizontal = 0, vertical = 0, depth = radius-dist
+      if (dist>.00001) {
+        horizontal = a/dist
+        vertical = b/dist
+      } else {
+        // A fast, square impact can put a probe inside the footprint.
+        // Use the nearest face rather than normalizing a zero vector.
+        const left = rock.w*.5-Math.abs(u), top = rock.d*.5-Math.abs(v)
+        if (left<top) horizontal = Math.sign(u)||1
+        else vertical = Math.sign(v)||1
+        depth += Math.min(left,top)
+      }
+      if (deepest && deepest.depth>=depth) continue
+      const nx = horizontal*rock.cos+vertical*rock.sin
+      const nz = -horizontal*rock.sin+vertical*rock.cos
+      deepest = {
+        id:rock.seed, x:px-nx*(radius-depth), y:h+rock.y, z:pz-nz*(radius-depth),
+        nx,nz,depth,
+      }
     }
   }
-  return 0
+  return deepest
+}
+
+export function contact(x: number, z: number, yaw = 0, bank = 0, height = 1) {
+  return collision(x,z,yaw,bank,height)?.id ?? 0
 }

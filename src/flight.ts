@@ -1,4 +1,5 @@
-import { at, bearing, clamp, contact, gates, locate, mix, plane } from './course.ts'
+import { angle, at, bearing, clamp, collision, gates, locate, mix, plane } from './course.ts'
+import type { Collision } from './course.ts'
 import { interpolate, Skimmer, step } from './skimmer.ts'
 import type { AirframeState, Input } from './skimmer.ts'
 
@@ -6,7 +7,10 @@ export { step, cruise, topSpeed } from './skimmer.ts'
 export type { Input, Pose } from './skimmer.ts'
 export const penalty = 2
 export type Phase = 'ready' | 'flying' | 'paused' | 'finished'
-export type Cue = 'gate' | 'center' | 'miss' | 'impact' | 'return' | 'finish'
+export type Cue = 'gate' | 'center' | 'miss' | 'impact' | 'graze' | 'return' | 'finish'
+export interface Strike extends Collision {
+  when: number; vx: number; vz: number; impulse: number
+}
 
 export function formatTime(t: number) {
   const ms = Math.round(t * 1000)
@@ -27,6 +31,7 @@ export class Flight extends Skimmer {
   notice: Cue | null = null
   noticeAt = -2
   history: AirframeState[] = []
+  strike: Strike | null = null
   onCue?: (event: Cue) => void
   private exhausted = false
   private interrupted = false
@@ -73,6 +78,43 @@ export class Flight extends Skimmer {
     this.history.length = 0
     this.history.push(this.pose)
     this.interrupted = false
+  }
+
+  private resolveContact(hit: Collision) {
+    const vx = Math.sin(this.course), vz = -Math.cos(this.course)
+    const into = Math.max(0,-vx*hit.nx-vz*hit.nz)
+    this.x += (hit.depth+.068)*hit.nx
+    this.z += (hit.depth+.068)*hit.nz
+    const repeated = this.strike?.id===hit.id && this.recovery>0
+    // The swept wing can still overlap the face for a tick as the nose
+    // swings out. Separate the shapes without applying a second impulse.
+    if (repeated && !into) return
+    if (!repeated) {
+      this.strike = {...hit,when:this.time,vx,vz,impulse:into}
+      this.hits++
+      this.boost = 0
+      this.power *= .39
+    }
+
+    if (into<.46 && Math.abs(this.side)<120) {
+      // Remove only the inward velocity. A light scrape should leave the
+      // pilot in charge of the racing line, not teleport to the centre.
+      const kick = into*1.35+.134
+      const out = bearing(vx+hit.nx*kick,vz+hit.nz*kick)
+      this.course += angle(out-this.course)
+      this.yaw += angle(this.course-this.yaw)*.87
+      this.rate *= .14
+      this.recovery = .42
+      if (!repeated) {
+        this.speed *= .831-.23*into
+        this.notify('graze')
+      }
+    } else {
+      this.recovery = .93
+      this.interrupted = true
+      if (!repeated) this.speed *= .41
+      this.notify('impact')
+    }
   }
 
   private crossing(oldX: number, oldZ: number) {
@@ -131,14 +173,8 @@ export class Flight extends Skimmer {
     const position = locate(this.x,this.z,this.s)
     this.s = position.s
     this.side = position.side
-    if (this.phase === 'flying' && this.recovery<=0 && contact(this.x,this.z,this.yaw,this.bank,this.height)) {
-      this.hits++
-      this.recovery = .93
-      this.interrupted = true
-      this.speed *= .41
-      this.boost = 0
-      this.notify('impact')
-    }
+    const hit = collision(this.x,this.z,this.yaw,this.bank,this.height)
+    if (this.phase === 'flying' && hit) this.resolveContact(hit)
     this.history.push(this.pose)
     if (this.history.length>150) this.history.shift()
   }

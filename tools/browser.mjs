@@ -115,10 +115,13 @@ try {
   check('miss adds one penalty',s.misses===1 && Math.abs(s.total-s.time-2)<.001,s)
   await advance(1)
   check('no repeated penalty',(await state()).misses===1)
-  for(let i=0;i<24 && !(await state()).hits;i++) await advance(10)
+  // Release the key while impact recovery is still in control. A longer hold
+  // would also turn the ship again once the recovery window has expired.
+  for(let i=0;i<300 && !(await state()).hits;i++) await advance(1)
   await page.keyboard.up('d')
   s = await state()
   check('contact slows down',s.hits===1 && s.speed<80,s)
+  await shot('impact')
   await advance(12)
   s = await state()
   check('collision recovers once',s.hits===1 && Math.abs(s.side)<3,s)

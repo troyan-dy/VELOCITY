@@ -126,12 +126,12 @@ function spray(paint: Paint) {
         vec3 p = vec3(row.x+throwOut*row.z, max(.055,lift), row.y+throwOut*row.w);
         vec4 eye = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*eye;
-        float size = (.015 + seed.z*.032 + .274*wash*wash) * (1.+.29*age);
+        float size = (.014 + seed.z*.031 + .29*wash*wash) * (1.+.31*age);
         gl_PointSize = clamp(size*pixels/max(.3,-eye.z),1.,135.);
-        float density = (.55+.45*seed.w) * (1.-wash*.863) * (.66+.52*clump);
+        float density = (.46+.45*seed.w) * (1.-wash*.879) * (.66+.52*clump);
         density *= smoothstep(.0,.152,t) * (1.-smoothstep(.58,.98,t)) * flow;
         density *= 1.-.57*abs(position.y);
-        mist = vec4(mix(vec3(.605,.664,.71),vec3(1.,.883,.837),.49+seed.z*.51), density);
+        mist = vec4(mix(vec3(.645,.653,.685),vec3(1.,.885,.828),.54+seed.z*.46), density);
         skew = side*(1.+wash);
       }
     `,
@@ -153,6 +153,50 @@ function spray(paint: Paint) {
   return {points,uniforms,count}
 }
 
+// Low, aerated sheets sit below the ballistic droplets. Both read the same
+// history of contact points, keeping their curves together in a fast turn.
+function froth(foam: ReturnType<typeof spray>, side: number) {
+  const mesh = new T.Mesh(new T.PlaneGeometry(1,1,1,16), new T.ShaderMaterial({
+    uniforms: {...foam.uniforms, flank:{value:side}},
+    side: T.DoubleSide, forceSinglePass: true, transparent:true, depthWrite:false,
+    vertexShader: `
+      uniform vec4 trail[17];
+      uniform float flank, thrust;
+      varying vec2 coord;
+      void main() {
+        float age = (1.-uv.y)*8.;
+        float across = uv.x*2.-1.;
+        vec4 row = trail[int(age*2.+.5)];
+        float offset = 1.16+.493*age+.14*thrust+across*(.32+.196*age);
+        vec2 p = row.xy+row.zw*(flank*offset);
+        coord = vec2(across,age);
+        gl_Position = projectionMatrix*viewMatrix*vec4(p.x,.126,p.y,1.);
+      }
+    `,
+    fragmentShader: `
+      uniform float travel, flow, flank;
+      uniform sampler2D noiseMap;
+      varying vec2 coord;
+      void main() {
+        float age = coord.y;
+        vec2 st = vec2(coord.x*.36+flank*.181, (age-travel*.83)*.091);
+        vec4 patchiness = texture2D(noiseMap,st);
+        vec4 grain = texture2D(noiseMap,st*vec2(2.89,1.42));
+        float x = coord.x + (patchiness.r-.5)*.24;
+        float width = max(0.,1.-x*x);
+        float foam = smoothstep(.16,.86,.63*patchiness.r+.24*grain.r+.13*grain.g);
+        float mass = (.24+.8*foam)*width*width*flow;
+        float life = smoothstep(.16,2.4,age)*(1.-smoothstep(4.79,7.92,age));
+        vec3 col = mix(vec3(.548,.672,.706),vec3(1.,.81,.764),.32+.68*foam);
+        gl_FragColor = vec4(col,mass*life*.83);
+      }
+    `,
+  }))
+  mesh.frustumCulled = false
+  mesh.renderOrder = 3
+  return mesh
+}
+
 export class Wake {
   group = new T.Group()
   emitters = nozzle()
@@ -163,7 +207,7 @@ export class Wake {
     this.foam = spray(paint)
     const u = this.foam.uniforms
     this.jets = [-1,1].map(s => trail(s,paint,u.thrust,u.flow))
-    this.group.add(this.foam.points,...this.jets)
+    this.group.add(froth(this.foam,-1),froth(this.foam,1),this.foam.points,...this.jets)
   }
   update(flight: Flight, pixels: number, quality: number) {
     const {points,uniforms:u,count} = this.foam

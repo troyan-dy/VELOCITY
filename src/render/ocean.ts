@@ -69,10 +69,10 @@ export class Ocean {
           vec3 longWave = texture2D(waves, (p+t)*vec2(.015,.0184),.62).rgb-.5;
           mat2 rot = mat2(.862,-.507,.507,.862);
           vec3 shortWave = texture2D(waves, (rot*p-t*.41)*vec2(.043,.051)+longWave.b*.018,.58).rgb-.5;
-          vec3 fine = texture2D(waves, (p+t*.37)*vec2(-.11,.152),.36).rgb-.5;
+          vec3 fine = texture2D(waves, (p+t*.37)*vec2(-.11,.152),.23).rgb-.5;
           vec2 n = longWave.xy * vec2(.113,.148)
-             + (shortWave.xy*rot)*vec2(.082,.104) + fine.xy*.035;
-          return vec3(n, longWave.b+.55*shortWave.b+.19*fine.b);
+             + (shortWave.xy*rot)*vec2(.085,.112) + fine.xy*.046;
+          return vec3(n, longWave.b+.62*shortWave.b+.32*fine.b);
         }
 
         vec3 sampleSea(vec3 dir, vec2 p, float dist, float chop) {
@@ -94,18 +94,18 @@ export class Ocean {
           vec3 refl = textureLod(reflection,uv,lod).rgb;
           float sky = smoothstep(.18,.75,refl.r);
           float crest = clamp(.44 + wave.z*.85 + n.z*1.95,0.,1.);
-          vec3 depth = mix(vec3(.007,.124,.149),vec3(.016,.313,.333),crest);
+          vec3 depth = mix(vec3(.005,.097,.127),vec3(.016,.303,.326),crest);
           depth *= .94+.06*sky;
           float fresnel = clamp(.011 + grazing*.878 + dot(n.xz,dir.xz)*.48,.013,.98);
           vec3 surf = mix(depth, refl * vec3(.756,.776,.851),fresnel);
           surf += vec3(.0,.086,.093) * smoothstep(.63,.96,crest) * (1.-angle);
-          surf += vec3(.016,.07,.08)*(1.-sky)*(1.-angle);
+          surf += vec3(.006,.069,.077)*(1.-sky)*(1.-angle);
 
           // Amber lines from the actual reflected spans. Preserve the hot core
           // when a single broken strip is narrower than a screen pixel.
           float gold = smoothstep(.65,.968,refl.r) * smoothstep(.576,.86,refl.g)
                      * smoothstep(.087,.3,refl.r-refl.b);
-          surf += vec3(1.,.345,.063)*gold;
+          surf += vec3(1.15,.382,.063)*gold;
           surf += vec3(.271,.105,.032) * smoothstep(.62,.945,refl.r) * max(0.,refl.r-refl.g) * (.2+grazing);
           // A path of glints from individual facets, broadening towards the eye.
           vec3 halfV = normalize(sunDir - dir);
@@ -113,7 +113,7 @@ export class Ocean {
           float glint = pow(spark, 880.)*1.48 + pow(spark, 173.)*.36;
           float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
           float visibility = smoothstep(.31,.73,refl.r);
-          surf += vec3(1.,.436,.127)*(glint + haze*.121) * visibility;
+          surf += vec3(1.21,.428,.114)*(glint + haze*.137) * visibility;
           surf += vec3(.98,.56,.206) * pow(spark,1920.) * 1.77 * visibility;
           surf += vec3(.073,.021,.012) * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
           float glancing = smoothstep(13.,74.,dist) * (1.-gold);
@@ -130,7 +130,7 @@ export class Ocean {
           float chop = .84 * (1. - smoothstep(34.,235.,dist));
           vec3 col = sampleSea(dir,world.xz,dist,chop);
           // Short shutter along the direction of travel, limited to nearby water.
-          float shutter = (1.-smoothstep(5.,20.,dist))*speed*.014;
+          float shutter = (1.-smoothstep(5.,20.,dist))*speed*.0109;
           if(shutter > .01) {
             vec2 shift = hull.zw*shutter;
             col = .28*col + .22*sampleSea(dir,world.xz-shift*.224,dist,chop)

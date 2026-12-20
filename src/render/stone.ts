@@ -120,13 +120,15 @@ export function makeStones(paint: Paint) {
         float bounce = smoothstep(.34,.88,-n.x) * (.034+.345*exp(-abs(world.y-17.)*.079));
         float shine = dot(n,sunDir) + (crust-.67)*.227 + .059*(mass.g-.5) + bounce;
         float light = smoothstep(-.104,.591,shine);
-        float edge = exp(-2.2*data.z);
-        vec3 shadow = vec3(.085,.141,.163) + vec3(.039,.032,.024)*b;
+        // A multisample fragment can interpolate just outside a thin bevel.
+        // Do not let a negative edge distance produce a white sparkle.
+        float edge = exp(-2.2*max(0.,data.z));
+        vec3 shadow = vec3(.085,.148,.172) + vec3(.039,.032,.024)*b;
         shadow += vec3(.042,.044,.036) * (crust-.55)*1.6;
         shadow += vec3(.032,.025,.018) * (pits*patina + lip);
         float polish = pow(max(0.,dot(reflect(-v,n),sunDir)),8.);
         float rough = clamp(1.07*crust + .25*b + .22*patina - .39,0.,1.25);
-        vec3 lit = mix(vec3(.172,.092,.093),vec3(.943,.379,.223), rough);
+        vec3 lit = mix(vec3(.226,.106,.096),vec3(.995,.411,.229), rough);
         lit += vec3(.355,.235,.122) * pow(pits,3.) * (.31+patina+polish);
         lit += vec3(.24,.134,.07) * lip;
         vec3 col = mix(shadow, lit, light);

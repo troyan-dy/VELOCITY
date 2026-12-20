@@ -2,9 +2,9 @@
 
 Гонка на время над океаном. Одна трасса длиной 6,43 км, 36 ворот и один корабль. Нужен настольный браузер с WebGL 2 и клавиатура.
 
-**[Скачать игру для браузера](https://github.com/troyan-dy/VELOCITY/releases/latest/download/VELOCITY.html)** · [Видео заезда](https://github.com/troyan-dy/VELOCITY/releases/download/v1.0.0/VELOCITY-8ae92cf.mp4) · [Все релизы](https://github.com/troyan-dy/VELOCITY/releases)
+**[Играть в браузере](https://troyan-dy.github.io/VELOCITY/)** · [Скачать для игры без сети](https://github.com/troyan-dy/VELOCITY/releases/latest/download/VELOCITY.html) · [Видео заезда](https://github.com/troyan-dy/VELOCITY/releases/download/v1.0.0/VELOCITY-8ae92cf.mp4) · [Все релизы](https://github.com/troyan-dy/VELOCITY/releases)
 
-Откройте скачанный `VELOCITY.html` двойным щелчком и нажмите Enter. Установка и подключение к интернету для игры не нужны.
+Откройте игру по ссылке и нажмите Enter. Для игры без сети скачайте `VELOCITY.html` и откройте его двойным щелчком.
 
 ![Кадр из VELOCITY перед первой аркой](screenshots/free/precision.png)
 

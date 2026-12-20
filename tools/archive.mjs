@@ -9,3 +9,4 @@ await mkdir('builds', { recursive: true })
 const target = 'builds/VELOCITY-' + git('rev-parse', '--short', 'HEAD') + '.html'
 await copyFile('VELOCITY.html', target, constants.COPYFILE_EXCL)
 console.log(target)
+await import('./catalog.mjs')

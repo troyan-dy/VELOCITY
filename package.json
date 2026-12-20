@@ -7,10 +7,12 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build && node tools/standalone.mjs",
     "snapshot": "npm run build && node tools/archive.mjs",
+    "catalog": "node tools/catalog.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.mjs",
     "capture": "node tools/capture.mjs",
     "check:context": "node tools/context-recovery.mjs",
+    "check:endurance": "node tools/endurance.mjs",
     "check:browser": "node tools/browser.mjs"
   },
   "repository": {

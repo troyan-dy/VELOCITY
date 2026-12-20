@@ -83,6 +83,7 @@ export function paint() {
     noiseMap: {value: makeNoise()},
     sunDir: {value: new T.Vector3(0.324, 0.181, -1).normalize()},
     nozzles: {value:[new T.Vector4(),new T.Vector4()]},
+    clouds: {value:null as T.Texture|null},
     clock: {value: 0},
   }
 }

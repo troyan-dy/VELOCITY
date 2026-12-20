@@ -6,7 +6,7 @@ import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
 import { Propulsion } from './propulsion.ts'
 import { makeRings } from './rings.ts'
-import { makeSky } from './sky.ts'
+import { cloudField, makeSky } from './sky.ts'
 import { makeStones } from './stone.ts'
 import { Wake } from './wake.ts'
 
@@ -28,6 +28,7 @@ export class World {
       canvas, antialias:true, alpha:false, powerPreference:'high-performance',
     })
     this.renderer.setClearColor(0xe88781)
+    this.materials.clouds.value = cloudField(this.renderer,this.materials.noiseMap.value)
     this.scene.add(makeSky(this.materials),makeStones(this.materials),makeRings(this.materials))
     this.ship.add(this.engines.metal,this.engines.fire)
     // Only the environment goes into the mirror. Both passes share the same scene.

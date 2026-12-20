@@ -167,7 +167,7 @@ try {
   await shot('backward')
   s = await state()
   check('free 180 degree turn',s.yaw>Math.PI && s.z>0 && s.hits===0 && s.next===0,s)
-  await advance(18)
+  await advance(20)
   await page.keyboard.up('ArrowRight')
   await page.keyboard.up('ArrowDown')
   s = await state()

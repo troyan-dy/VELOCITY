@@ -24,17 +24,32 @@
     </div>
     <div id="panel" hidden>
       <section>
-        <div class="brand"><i></i><i></i><i></i>VELOCITY</div>
+        <div class="brand"><i></i><i></i><i></i><span id="eyebrow"></span></div>
         <h1 id="heading">VELOCITY</h1>
+        <svg id="wordmark" viewBox="0 0 634 80" fill-rule="evenodd" aria-hidden="true">
+          <g transform="translate(18 2) skewX(-13)">
+            <path d="M0 0H22L41 54 62 0H84L53 76H29Z"/>
+            <path d="M89 0H161V16H109V30H154V45H109V60H161V76H89Z"/>
+            <path d="M171 0H192V59H241V76H171Z"/>
+            <path d="M262 0H311L327 15V61L311 76H262L247 61V15ZM274 17L268 23V53L274 59H300L306 53V23L300 17Z"/>
+            <path d="M352 0H414V17H363L357 23V53L363 59H414V76H352L336 61V15Z"/>
+            <path d="M424 0H445V76H424Z"/>
+            <path d="M454 0H527V17H501V76H480V17H454Z"/>
+            <path d="M528 0H551L570 30 589 0H612L580 48V76H559V48Z"/>
+          </g>
+        </svg>
+        <div id="times" hidden></div>
         <div id="controls">
-          <div><kbd>A</kbd><kbd>D</kbd> <span>или</span> <kbd>←</kbd><kbd>→</kbd> Поворот</div>
-          <div><kbd>S</kbd> <span>или</span> <kbd>↓</kbd> Тормоз <kbd>Shift</kbd> Ускорение</div>
-          <div><kbd>Пробел</kbd> Вернуться на трассу</div>
-          <p>Отпусти клавишу поворота, чтобы держать курс.<br>Центр арки даёт заряд. Пропуск добавляет 2 секунды.</p>
+          <div><div><kbd>A</kbd><kbd>D</kbd> <span>или</span> <kbd>←</kbd><kbd>→</kbd></div> Поворот</div>
+          <div><div><kbd>Shift</kbd></div> Ускорение</div>
+          <div><div><kbd>S</kbd> <span>или</span> <kbd>↓</kbd></div> Тормоз</div>
+          <div><div><kbd>Пробел</kbd></div> Вернуться на трассу</div>
+          <p>Отпусти клавишу поворота, чтобы держать курс.<br>Центр арки заряжает ускорение. Пропуск даёт штраф 2 с.</p>
         </div>
         <div id="result" hidden>
           <strong id="total"></strong>
           <div id="split"></div>
+          <div id="performance"></div>
           <div id="record"></div>
         </div>
         <button id="primary" type="button">Старт</button>

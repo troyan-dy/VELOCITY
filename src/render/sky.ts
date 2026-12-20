@@ -94,7 +94,7 @@ export const atmosphere = `
     float r = length(v-sunDir);
     float hot = exp(-2.87*r*r);
 
-    vec3 clearSky = mix(vec3(1.,.559,.486),vec3(.501,.346,.545),smoothstep(.032,.89,h));
+    vec3 clearSky = mix(vec3(1.,.537,.496),vec3(.482,.338,.541),smoothstep(.032,.84,h));
     clearSky = mix(clearSky,vec3(.995,.429,.397),hot*.86);
     clearSky += vec3(.092,.061,.022)*hot*exp(-4.3*r);
     float cirrus = smoothstep(.267,.78,bank.b);
@@ -109,9 +109,9 @@ export const atmosphere = `
     color += vec3(.19,.102,.016)*exp(-15.9*max(0.,r-.128));
 
     // Thin strata remain visible over the face of the sun.
-    float disk = 1.-smoothstep(.131,.1326,r);
+    float disk = 1.-smoothstep(.134,.1356,r);
     vec3 sunlight = mix(vec3(1.,.589,.397),vec3(1.,.879,.673),smoothstep(.044,.329,h));
-    sunlight += .022*bank.b+.015*bank.a+.109*exp(-abs(r-.1315)*570.);
+    sunlight += .022*bank.b+.015*bank.a+.109*exp(-abs(r-.1345)*570.);
     sunlight -= vec3(.03,.113,.063)*bank.r+vec3(.048,.092,.032)*streak;
     color = mix(color,sunlight,disk);
 

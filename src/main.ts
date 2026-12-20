@@ -13,12 +13,14 @@ function boot() {
   const keys = new Set<string>()
   const frames: number[] = []
   let accumulator = 0, last = performance.now(), lastFrame = last
+  let menuTime = 0
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
   sound.muted = read('velocity.mute') === 'yes'
   soundIcon(sound.muted)
   f.onCue = event => sound.cue(event)
 
   function draw(fraction = 1) {
-    world.draw(f,fraction)
+    world.draw(f,fraction,menuTime/1000)
     dashboard(f)
     sound.update(f)
   }
@@ -99,6 +101,10 @@ function boot() {
       }
       advanceTo(now)
       if(f.phase==='flying') draw(accumulator/step)
+    } else if (f.phase==='ready' && !document.hidden && !reducedMotion.matches && now-last>1000/30) {
+      menuTime += Math.min(75,now-last)
+      last=now
+      draw()
     }
     requestAnimationFrame(animate)
   }

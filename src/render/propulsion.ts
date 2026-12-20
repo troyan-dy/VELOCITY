@@ -38,7 +38,7 @@ function plume(u: EnginePaint) {
         float thrust = pow(clamp((power-.045)*1.035,.0,1.05),.75);
         float hot = .085+thrust;
         float expansion = .84+.21*thrust;
-        float decay = 1./(.067+1.12*thrust+.115*boost);
+        float decay = 1./(.067+1.14*thrust+.116*boost);
         float speed = clock*1.77 + flank*.41;
         vec3 accum = vec3(0.);
 
@@ -61,9 +61,11 @@ function plume(u: EnginePaint) {
           float gas = exp(-crossSection*.91-axial*.78)*(.76+.51*n.r)*hot;
           float turbulence = max(.0,n.a*.57+n.g*.63-.12);
           float thread = exp(-abs(crossSection-1.42)*2.12-axial*.61)*turbulence*hot;
-          float mist = exp(-d2/(.057+.026*z)-axial*.35)*hot*min(1.,thrust*1.58)*turbulence;
+          float fiber = max(0.,.436+.564*cos((offset.x+.032*n.a)*133.+n.r*1.65+flank));
+          float ion = fiber*exp(-crossSection*.68-axial*.22)*hot*smoothstep(.55,1.66,z);
+          float mist = exp(-d2/(.051+.024*z)-axial*.374)*hot*min(1.,thrust*1.58)*turbulence;
           float tail = (1.-smoothstep(3.47,5.68,z))*smoothstep(-.074,.039,p.z);
-          accum += vec3(center,gas+.58*thread,mist)*tail;
+          accum += vec3(center,gas+.58*thread+.44*ion,mist)*tail;
           p += ray*ds;
         }
 

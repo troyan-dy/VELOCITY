@@ -22,7 +22,7 @@ function inputs() {
   const log = [],events = []
   f.onCue = event=>events.push({event,t:f.time,gate:f.next,speed:f.speed*3.6})
   while (log.length<seconds*10 && f.phase==='flying') {
-    const {axis} = f.next===0 ? {axis:0} : aim(f,.032,.34)
+    const axis = f.next===0 ? (log.length===10 ? -1 : 0) : aim(f,.032,.34).axis
     const boost = (f.s>892&&f.s<1897) || (f.s>2730&&f.s<3140) || (f.s>4160&&f.s<5100) || f.s>5620
     const brake = (f.s>1910&&f.s<1962) || (f.s>3400&&f.s<3440)
     const control = {axis,boost,brake}

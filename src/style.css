@@ -20,22 +20,26 @@ main, canvas, #hud, #flash, #panel, #loading { position: absolute; inset: 0; wid
 #panel {
   display:flex;
   align-items:center;
-  padding: 5vh 0 5vh 7.5vw;
-  background: linear-gradient(90deg, #04151bec, #07151b9c 27%, #10202731 56%, transparent 85%),
+  padding: 4vh 0 4vh 6.55vw;
+  background: linear-gradient(90deg, #04151be8, #07151bad 25%, #1020271a 56%, transparent 78%),
               linear-gradient(0deg,#03101460,transparent 52%);
 }
-section { font-size:clamp(14px,min(2.15vh,1.27vw),26px); text-shadow: 0 2px 6px #0005; }
+section { font-size:clamp(13px,min(2.17vh,1.23vw),26px); text-shadow: 0 2px 6px #0005; }
 h1 { margin: .14em 0 .36em -.04em; font: italic 700 min(8.9vw,16.9vh)/1.1 Exo,sans-serif; letter-spacing:-.055em; }
-#panel[data-phase="ready"] h1 { transform-origin:left; transform: scaleX(1.13); }
+#wordmark { display:none; fill:#fff6e8; width:min(41.8vw,82vh); margin:1.04em 0 2em -.96em; filter: drop-shadow(0 3px 6px #0f19243d); }
+#panel[data-phase="ready"] #wordmark { display:block; }
+#panel[data-phase="ready"] h1 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .brand { display:flex; align-items:center; font: italic 700 1.12em Exo,sans-serif; letter-spacing:.25em; color:#ffe7d4; }
 .brand i { width: .44em; height: .81em; background:#ff7845; transform:skewX(-31deg); margin-right:.15em; }
 .brand i:nth-child(2) { background:#ffac70; }
-.brand i:last-child { background:#fff1cf; margin-right: .9em; }
-#panel[data-phase="ready"] .brand { font-size:0; }
-#controls > div, #hints, #hints > span, #sound { display:flex; align-items:center; gap: .55em; }
-#controls > div { margin-block:.88em; font-weight:600; }
+.brand i:nth-child(3) { background:#fff1cf; margin-right: .9em; }
+#panel[data-phase="ready"] .brand { font-size:.845em; letter-spacing:.13em; text-transform:uppercase; }
+#eyebrow { white-space: pre; }
+#times { margin:-1.04em 0 1.77em; color:#aff4ff; font-weight:600; white-space:pre; }
+#controls > div > div, #hints, #hints > span, #sound { display:flex; align-items:center; gap: .55em; }
+#controls > div { display:grid; grid-template-columns:12.9em 1fr; align-items:center; margin-block:.72em; font-weight:600; }
 #controls span { font-size:.86em; color:#c2d0d1; font-weight:400; }
-#controls p { margin: 1.62em 0 2em; color:#ebefed; line-height:1.55; font-size:.96em; }
+#controls p { margin: 1.76em 0 1.95em; color:#ebefed; line-height:1.63; font-size:.93em; }
 kbd { font:600 .85em 'Segoe UI',sans-serif; background:#edfafd12; border:1px solid #fcfbf987; border-radius:.28em; min-width:1.98em; text-align:center; padding: .23em .55em .32em; }
 button { color:inherit; border:0; background:none; cursor:pointer; padding:0; font:inherit; }
 #primary {
@@ -44,14 +48,14 @@ button { color:inherit; border:0; background:none; cursor:pointer; padding:0; fo
   font:italic 700 1.22em Exo, sans-serif; text-transform:uppercase;
   letter-spacing:.065em; clip-path: polygon(.68em 0,100% 0,calc(100% - .68em) 100%,0 100%);
 }
-#primary::after { content:'Enter ↵'; font: 600 .59em 'Segoe UI',sans-serif; color:#3e5356; text-transform:none; letter-spacing:.035em; }
+#primary::after { content:'Enter ↵'; font: 600 .63em 'Segoe UI',sans-serif; color:#3e5356; text-transform:none; letter-spacing:.035em; }
 #primary:is(:hover,:focus-visible) { background:#ffae71; }
-#hints { margin-top: 2.65em; color: #d5e0de; gap: 1.68em; font-size:.82em; }
+#hints { margin-top: 2.25em; color: #d5e0de; gap: 1.68em; font-size:.82em; }
 #sound:hover { color: #ffb885; }
 #result { margin-bottom:2em; line-height:1.6; }
 #total { display:block; font:italic 700 3.8em/1.16 Exo,sans-serif; color:#fff9eb; }
-#split { margin: .69em 0; color:#d5e0de; }
-#record { font-weight:600; color:#94f4ff; }
+#split { margin:.69em 0 .24em; color:#d5e0de; }
+#record { margin-top:1.35em; font-weight:600; color:#94f4ff; }
 #dial { position:absolute; bottom:4.15vh; right:3.26vw; width:max(75px,7.56vw); filter:drop-shadow(0 1px 3px #011b23c9); }
 #speed { display:block; width:100%; overflow:visible; fill:white; }
 #charge { margin-top: 1vh; background:#ffffff40; height: max(2px,.34vh); transform:skewX(-24deg); }
@@ -64,8 +68,8 @@ button { color:inherit; border:0; background:none; cursor:pointer; padding:0; fo
 #recover kbd { margin-right:.4em; }
 #flash, #hud { pointer-events:none; }
 #flash { opacity:0; }
-@media (max-height:520px) {
-  section { font-size: 2.95vh; }
+@media (max-height:620px) {
+  section { font-size: 2.28vh; }
   #controls p { margin:1em 0; }
   #hints { margin-top:1.5em; }
 }

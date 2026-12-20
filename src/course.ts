@@ -65,11 +65,11 @@ function stone(x: number, z: number, w: number, d: number, h: number, yaw: numbe
 // Framing stones in the approach channel. Positive lean tips a slab east.
 stone(-74, -259, 27, 38, 122, 0.055, 0.457, -0.04)
 stone(-84, -394, 26, 24, 87, -0.028, 0.322, 0.04)
-stone(159, -325, 17, 33, 58, -0.389, -0.46, 0.04)
+stone(151, -325, 17, 32, 58, -0.389, -0.46, 0.04)
 stone(-38, -534, 14, 14, 64, 0.15, 0.28, 0, 12)
 stone(12, -593, 37, 45, 50, -0.58, 0.71)
 stone(202, -465, 22, 23, 60, 0.17, 0.47)
-stone(6, -302, 15, 17, 79, 0.81, 0.28, 0.07, 52)
+stone(-.8, -302, 15, 17, 79, -.318, 0.28, 0.07, 52)
 stone(-50, -644, 12, 12, 43, -0.22, 0.29, -0.04)
 stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 12)
 
@@ -112,6 +112,9 @@ for (const sign of [-1, 1]) {
   }
 }
 
+
+// A fractured lintel catches the low sun behind the first three spans.
+stone(126,-679,38,33,39,.32,.787,-.116,34)
 
 // World coordinates use X east and -Z north. Lateral distance is positive
 // to the right of an observer looking down the route.

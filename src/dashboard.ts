@@ -45,6 +45,11 @@ export function screens(f: Flight) {
   panel.hidden = f.phase === 'flying'
   hud.hidden = !panel.hidden
   panel.dataset.phase = f.phase
+  $('#eyebrow').textContent = f.phase==='ready' ? 'Гонка на время   /   6,43 км   /   36 ворот' : 'VELOCITY'
+  $('#times').hidden = !(f.phase==='ready' && Number.isFinite(best)) && f.phase!=='paused'
+  $('#times').textContent = f.phase==='paused' ?
+    formatTime(f.total)+'   ·   Ворота '+(f.next-f.misses)+' из '+gates.length :
+    Number.isFinite(best) ? 'Личный рекорд   '+formatTime(best) : ''
   flash.style.opacity = '0'
   $('#result').hidden = f.phase !== 'finished'
   $('#controls').hidden = f.phase === 'finished'
@@ -58,8 +63,9 @@ export function screens(f: Flight) {
     $('#primary').textContent = 'Заново'
     $('#heading').textContent = 'Финиш'
     $('#total').textContent = formatTime(f.total)
-    $('#split').textContent = formatTime(f.time) + ' в пути   ·   Штраф +' + f.misses*penalty +
-      ' с   ·   Ворота ' + (f.next-f.misses) + ' из ' + gates.length
+    $('#split').textContent = formatTime(f.time) + ' в пути   ·   Штраф +' + f.misses*penalty + ' с'
+    $('#performance').textContent = 'Ворота '+(f.next-f.misses)+' из '+gates.length+
+      '   ·   По центру '+f.centered+'   ·   Удары '+f.hits
     const record = f.total < best
     best = Math.min(f.total,best)
     const saved = !record || save(bestKey,String(best))

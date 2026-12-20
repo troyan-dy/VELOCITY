@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { clamp, gates } from '../course.ts'
+import { clamp, gates, smooth } from '../course.ts'
 import type { Flight } from '../flight.ts'
 import { Airframe } from './hull.ts'
 import { makeMist, makeSurf } from './coast.ts'
@@ -29,6 +29,7 @@ export class World {
   private height = 0
   private quality = 1
   private slow = 0
+  private idleClock = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new T.WebGLRenderer({
@@ -40,7 +41,8 @@ export class World {
     castShadows(this.renderer,stones,this.materials)
     this.scene.add(makeSky(this.materials),stones,this.rings.group,makeMist(this.materials))
     this.ship.add(this.engines.metal,this.engines.fire)
-    // Only the environment goes into the mirror. Both passes share the same scene.
+    // The sea reflects the scenery and the solid airframe. Spray and
+    // luminous exhaust have their own treatment at the surface.
     for (const part of [this.ship,this.wake.group,this.ocean.mesh,makeSurf(this.materials),this.impact.mesh]) {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
@@ -82,9 +84,19 @@ export class World {
     }
   }
 
-  draw(flight: Flight, fraction = 1) {
+  draw(flight: Flight, fraction = 1, idleTime = 0) {
+    if (flight.phase==='ready') this.idleClock=idleTime
     const f = flight.sample(fraction)
-    this.materials.clock.value = f.time
+    const start = 1-smooth(f.time/1.26)
+    const drift = Math.sin(this.idleClock*.38)
+    this.materials.clock.value = f.time+Math.sin(this.idleClock*.287)*start*2.7
+    if(flight.phase==='ready') {
+      f.y += .041*Math.sin(idleTime*1.781)
+      f.bank = .018*Math.sin(idleTime*1.198)
+      f.pitch = .01*Math.sin(idleTime*1.041)
+      f.left = .186+.015*Math.sin(idleTime*2.624)
+      f.right = .186+.015*Math.sin(idleTime*2.577+.565)
+    }
     this.rings.update(flight.next,f.time)
     let nearest = gates[Math.min(gates.length-1,flight.next)]
     const last = gates[flight.next-1]
@@ -92,7 +104,7 @@ export class World {
       nearest = last
     this.materials.archPose.value.set(nearest.x,nearest.z,Math.cos(nearest.yaw),Math.sin(nearest.yaw))
     this.materials.archRadius.value = nearest.radius
-    const a = f.camYaw
+    const a = f.camYaw+start*(.166+.048*drift)
     this.ship.position.set(f.x,f.y,f.z)
     this.ship.rotation.set(f.pitch,-f.yaw,-f.bank,'YXZ')
     const camera = this.camera
@@ -101,9 +113,9 @@ export class World {
     const lens = .5543 * Math.pow(2/aspect,.82)
     camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
     camera.updateProjectionMatrix()
-    const follow = 11.6 + f.boost*.24
-    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight, f.z + Math.cos(a)*follow)
-    camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
+    const follow = 11.6 + f.boost*.24 - start*.822
+    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight-.305*start, f.z + Math.cos(a)*follow)
+    camera.rotation.set(-.042, -a-f.rate*.041+start*.315, -f.camRoll, 'YXZ')
     const strike = flight.strike
     this.impact.update(strike,f.time)
     if(strike && f.time>=strike.when && f.time-strike.when<.36) {

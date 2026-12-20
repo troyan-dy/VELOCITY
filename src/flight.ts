@@ -43,8 +43,10 @@ export class Flight {
   get total() { return this.time + this.misses * penalty }
   get pose(): Pose {
     const p = at(this.s, this.side)
+    // Bank lifts the keel so that even the tip of the inside wing skims clear.
     const y = 1.03 + 0.038 * Math.sin(this.time * 4.1) +
-      0.027 * Math.sin(p.x * 0.22 + p.z * 0.095 + this.time * 1.8) + Math.abs(this.bank) * 1.07
+      0.027 * Math.sin(p.x * 0.22 + p.z * 0.095 + this.time * 1.8) +
+      Math.abs(this.bank)*.97 + this.bank*this.bank*2.65
     return { x: p.x, y, z: p.z, yaw: p.yaw + this.slip, bank: this.bank, time: this.time }
   }
 

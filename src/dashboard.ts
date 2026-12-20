@@ -83,12 +83,12 @@ export function dashboard(f: Flight) {
   $('#charge').setAttribute('aria-valuenow',String(Math.round(f.energy*100)))
   hud.dataset.boost = String(f.boost>.45)
   const age = f.time-f.noticeAt
-  const message = {center:'Точно  +',miss:'Пропуск  +2 с',impact:'Удар',gate:'',finish:''}
+  const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',gate:'',finish:''}
   const positive = f.notice === 'center'
   const warning = f.notice === 'miss' || f.notice === 'impact'
   const final = finish-f.s < 169
   cue.textContent = final ? 'Финиш' : f.notice && age < 1 ? message[f.notice] : ''
-  cue.style.opacity = final ? '1' : String(clamp((.98-age)*3.1))
+  cue.style.opacity = final ? '1' : String(clamp(((positive ? .57 : .98)-age)*4.3))
   const accent = warning ? '#ff724b' : positive ? '#68eafa' : '#ffae4e'
   cue.style.color = positive && !final ? '#b7fbff' : '#fff6db'
   flash.style.background = 'radial-gradient(ellipse, transparent 34%, '+accent+' 113%)'

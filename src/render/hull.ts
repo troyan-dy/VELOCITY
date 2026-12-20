@@ -4,9 +4,9 @@ import type { Paint } from './maps.ts'
 
 type V = [number, number, number]
 type Finish = [number, number, number, number]
-const porcelain: Finish = [.967, .857, .811, .44]
-const red: Finish = [.765, .063, .056, .44]
-const vermilion: Finish = [.96, .161, .056, .38]
+const porcelain: Finish = [.917, .804, .758, .42]
+const red: Finish = [.674, .071, .07, .42]
+const vermilion: Finish = [.922, .156, .063, .38]
 const carbon: Finish = [.068, .075, .096, .69]
 const shadow: Finish = [.026, .021, .034, .9]
 const titanium: Finish = [.222, .231, .244, .26]
@@ -215,7 +215,7 @@ export function makeHull(paint: Paint) {
         vec3 env = mix(vec3(.013,.083,.101),vec3(.454,.171,.129), smoothstep(-.2,.3,r.y));
         vec3 col = coat.rgb * light;
         col += env * (.093 + .42*fresnel)*metal;
-        col += vec3(1.,.616,.342) * pow(spec,9.) * (.18+.65*fresnel)*metal;
+        col += vec3(1.,.616,.342) * pow(spec,9.) * (.153+.59*fresnel)*metal;
         col += vec3(1.,.831,.583) * pow(spec,51.+metal*183.) * (1.38+fresnel)*metal;
         col += vec3(.96,.72,.56) * pow(spec,248.) * metal*.86;
         float gap = smoothstep(.008,.137,abs(abs(local.x)-.336));

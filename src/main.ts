@@ -77,7 +77,8 @@ function boot() {
   }
 
   function animate(now: number) {
-    const delta = Math.min(.25, Math.max(0,(now-last)/1000))
+    const elapsed = Math.max(0,(now-last)/1000)
+    const delta = Math.min(.25, elapsed)
     last = now
     if (f.phase === 'flying') {
       accumulator += delta
@@ -85,7 +86,7 @@ function boot() {
       accumulator -= step * ticks
       if (f.time > 1 && delta > 0) {
         world.sampleFrame(delta)
-        if(params.has('metrics')) frames.push(delta*1000)
+        if(params.has('metrics')) frames.push(elapsed*1000)
       }
       simulate(ticks)
     }

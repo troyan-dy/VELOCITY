@@ -19,7 +19,8 @@ export class Ocean {
   private mirror = new T.PerspectiveCamera()
   private vp = new T.Matrix4()
   private target = new T.WebGLRenderTarget(1, 1, {
-    minFilter: T.LinearFilter,
+    minFilter: T.LinearMipmapLinearFilter,
+    generateMipmaps: true,
     magFilter: T.LinearFilter,
     depthBuffer: true,
   })
@@ -65,13 +66,13 @@ export class Ocean {
 
         vec3 slopes(vec2 p) {
           vec2 t = clock*vec2(.31,-.48);
-          vec3 longWave = texture2D(waves, (p+t)*vec2(.024,.031)).rgb-.5;
+          vec3 longWave = texture2D(waves, (p+t)*vec2(.015,.0184),.62).rgb-.5;
           mat2 rot = mat2(.862,-.507,.507,.862);
-          vec3 shortWave = texture2D(waves, (rot*p-t*.41)*vec2(.071,.081)+longWave.b*.021).rgb-.5;
-          vec3 fine = texture2D(waves, (p+t*.37)*vec2(-.145,.193)).rgb-.5;
-          vec2 n = longWave.xy * vec2(.147,.189)
-             + (shortWave.xy*rot)*vec2(.104,.141) + fine.xy*.061;
-          return vec3(n, longWave.b+.47*shortWave.b+.24*fine.b);
+          vec3 shortWave = texture2D(waves, (rot*p-t*.41)*vec2(.043,.051)+longWave.b*.018,.58).rgb-.5;
+          vec3 fine = texture2D(waves, (p+t*.37)*vec2(-.11,.152),.36).rgb-.5;
+          vec2 n = longWave.xy * vec2(.113,.148)
+             + (shortWave.xy*rot)*vec2(.082,.104) + fine.xy*.035;
+          return vec3(n, longWave.b+.55*shortWave.b+.19*fine.b);
         }
 
         vec3 sampleSea(vec3 dir, vec2 p, float dist, float chop) {
@@ -80,37 +81,43 @@ export class Ocean {
           vec3 ray = reflect(dir,n);
           vec3 mirrorRay = vec3(dir.x,-dir.y,dir.z);
           float angle = clamp(-dir.y,0.,1.);
-          float grazing = pow(1.-angle, 4.2);
+          float grazing = pow(1.-angle, 4.55);
           // Keep the grazing facets inside the reflected hemisphere at the horizon.
           vec3 reflected = mix(mirrorRay,ray, chop);
           reflected.y = max(.001, abs(reflected.y));
           vec4 clip = mirrorVP * vec4(reflected,0.);
           vec2 uv = clamp(clip.xy/clip.w*.5+.5, .001,.999);
-          vec3 refl = texture2D(reflection, uv).rgb;
+          // Filter very steep reflections by their footprint. Capping the
+          // mip level keeps the light around a narrow ring from vanishing.
+          vec2 footprint = fwidth(uv)*vec2(textureSize(reflection,0));
+          float lod = clamp(.51*log2(1.+max(footprint.x,footprint.y)),.52,2.38);
+          vec3 refl = textureLod(reflection,uv,lod).rgb;
           float sky = smoothstep(.18,.75,refl.r);
-          float shadow = mix(.51,1.0,sky);
-          float crest = clamp(.43 + wave.z*.58 + n.z*1.25,0.,1.);
-          vec3 depth = mix(vec3(.006,.111,.135),vec3(.012,.277,.302),crest);
-          depth *= .81+.19*shadow;
-          float fresnel = clamp(.041 + grazing*.89 - dot(n.xz,dir.xz)*1.44,.023,.98);
-          vec3 surf = mix(depth, refl * vec3(.77,.766,.817),fresnel);
-          surf += vec3(.0,.032,.031) * smoothstep(.61,.91,crest) * (1.-angle);
+          float crest = clamp(.44 + wave.z*.85 + n.z*1.95,0.,1.);
+          vec3 depth = mix(vec3(.007,.124,.149),vec3(.016,.313,.333),crest);
+          depth *= .94+.06*sky;
+          float fresnel = clamp(.011 + grazing*.878 + dot(n.xz,dir.xz)*.48,.013,.98);
+          vec3 surf = mix(depth, refl * vec3(.756,.776,.851),fresnel);
+          surf += vec3(.0,.086,.093) * smoothstep(.63,.96,crest) * (1.-angle);
+          surf += vec3(.016,.07,.08)*(1.-sky)*(1.-angle);
 
           // Amber lines from the actual reflected spans. Preserve the hot core
           // when a single broken strip is narrower than a screen pixel.
-          float gold = smoothstep(.65,.97,refl.r) * smoothstep(.575,.88,refl.g)
-                     * smoothstep(.078,.276,refl.r-refl.b);
-          surf += vec3(.975,.481,.106) * gold;
-          surf += vec3(.316,.100,.003) * smoothstep(.62,.95,refl.r) * max(0.,refl.r-refl.g);
+          float gold = smoothstep(.65,.968,refl.r) * smoothstep(.576,.86,refl.g)
+                     * smoothstep(.087,.3,refl.r-refl.b);
+          surf += vec3(1.,.345,.063)*gold;
+          surf += vec3(.271,.105,.032) * smoothstep(.62,.945,refl.r) * max(0.,refl.r-refl.g) * (.2+grazing);
           // A path of glints from individual facets, broadening towards the eye.
           vec3 halfV = normalize(sunDir - dir);
           float spark = max(0.,dot(n,halfV));
-          float glint = pow(spark, 560.)*1.45 + pow(spark, 154.)*.48;
+          float glint = pow(spark, 880.)*1.48 + pow(spark, 173.)*.36;
           float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
           float visibility = smoothstep(.31,.73,refl.r);
-          surf += vec3(1.,.51,.185)*(glint + haze*.142) * visibility;
-          surf += vec3(.97,.65,.31) * pow(spark,1370.) * 2. * visibility;
-          surf += vec3(.094,.034,.002) * pow(max(dot(mirrorRay,sunDir),0.),11.)*sky;
+          surf += vec3(1.,.436,.127)*(glint + haze*.121) * visibility;
+          surf += vec3(.98,.56,.206) * pow(spark,1920.) * 1.77 * visibility;
+          surf += vec3(.073,.021,.012) * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
+          float glancing = smoothstep(13.,74.,dist) * (1.-gold);
+          surf = mix(surf,vec3(.546,.395,.439),glancing*.38);
           float farFog = smoothstep(76.,740.,dist);
           surf = mix(surf,vec3(.898,.531,.512),farFog*.91);
           return surf;
@@ -120,14 +127,16 @@ export class Ocean {
           vec3 d = world - cameraPosition;
           float dist = length(d);
           vec3 dir = d / dist;
-          float chop = .91 * (1. - smoothstep(48.,420.,dist));
+          float chop = .84 * (1. - smoothstep(34.,235.,dist));
           vec3 col = sampleSea(dir,world.xz,dist,chop);
           // Short shutter along the direction of travel, limited to nearby water.
-          float shutter = (1.-smoothstep(5.,17.,dist))*speed*.0048;
+          float shutter = (1.-smoothstep(5.,20.,dist))*speed*.014;
           if(shutter > .01) {
             vec2 shift = hull.zw*shutter;
-            col = .40*col + .30*sampleSea(dir,world.xz-shift*.49,dist,chop)
-                          + .30*sampleSea(dir,world.xz+shift*.51,dist,chop);
+            col = .28*col + .22*sampleSea(dir,world.xz-shift*.224,dist,chop)
+                          + .22*sampleSea(dir,world.xz+shift*.224,dist,chop)
+                          + .14*sampleSea(dir,world.xz-shift*.478,dist,chop)
+                          + .14*sampleSea(dir,world.xz+shift*.478,dist,chop);
           }
           vec2 local = (world.xz-hull.xy) * mat2(-hull.w,hull.z,-hull.z,-hull.w);
           float occlusion = exp(-.28*local.x*local.x-.076*local.y*local.y);

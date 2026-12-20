@@ -81,7 +81,7 @@ export class World {
     camera.updateProjectionMatrix()
     const follow = 11.6 + f.boost*.24
     camera.position.set(guide.x - Math.sin(a)*follow,
-      3.54 + Math.abs(f.bank)*.88 + Math.sin(f.time*2.7)*.025,
+      3.54 + Math.abs(f.bank)*.88 + f.bank*f.bank*1.03 + Math.sin(f.time*2.7)*.025,
       guide.z + Math.cos(a)*follow)
     camera.rotation.set(-.042, -a, -f.bank*.085, 'YXZ')
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)

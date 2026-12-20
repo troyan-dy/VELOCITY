@@ -65,11 +65,11 @@ function trail(sign: number, paint: Paint, thrust: {value:number}, flow: {value:
         float beam = exp(-48.*d*d);
         float hot = exp(-284.*d*d);
         float power = .26+.74*flow;
-        float fade = exp(-y*(1.46-flow)*1.62 / (1.+thrust*1.16));
+        float fade = exp(-y*(1.37-flow)*1.35 / (1.+thrust*.89));
         float lines = .5+.5*sin(st.x*41.+sideSign*2.7 + sin(st.x*38.+clock*4.) + st.y*3.);
-        vec3 col = vec3(.001,.311,.419)*glow*exp(-y*.39) * (1.-d);
-        col += vec3(.022,.722,.858)*(beam*.63 + glow*.27*lines)*fade;
-        col += vec3(1.,1.,1.)*hot*pow(fade,2.96);
+        vec3 col = vec3(.001,.215,.306)*glow*exp(-y*.42) * (1.-d);
+        col += vec3(.022,.734,.893)*(beam*.69 + glow*.33*lines)*fade;
+        col += vec3(1.,1.,1.)*hot*pow(fade,2.07);
         col += vec3(.03,.25,.27) * exp(-abs(d-.25)*52.)*fade;
         gl_FragColor = vec4(col*power*(1.+thrust*.72)*(1.-smoothstep(.53,1.,st.y)),1.);
       }
@@ -116,23 +116,23 @@ function spray(paint: Paint) {
         float ix = t*16.;
         int i = int(ix);
         vec4 row = mix(trail[i],trail[i+1],fract(ix));
-        float wash = smoothstep(.49,1.,seed.y);
-        float clump = .5+.5*sin(age*7.7+side*2.+travel*.84);
-        float spread = (.083+.071*age)*position.y;
-        float throwOut = (1.15+.548*age + spread*2.+.14*thrust) * side;
+        float wash = smoothstep(.39,1.,seed.y);
+        float clump = .5+.5*sin(age*6.37+side*2.+travel*.66);
+        float spread = (.094+.07*age)*position.y;
+        float throwOut = (1.16+.493*age + spread*2.+.14*thrust) * side;
         float lift = .115 + (.065+.077*age) * (position.z*1.6+.64);
         lift += .055*clump + .29*pow(seed.w,6.)*smoothstep(.08,.26,t);
         lift += .26*max(0.,bank*side);
         vec3 p = vec3(row.x+throwOut*row.z, max(.055,lift), row.y+throwOut*row.w);
         vec4 eye = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*eye;
-        float size = (.014 + seed.z*.032 + .203*wash*wash) * (1.+.26*age);
-        gl_PointSize = clamp(size*pixels/max(.3,-eye.z),1.,89.);
-        float density = (.57+.5*seed.w) * (1.-wash*.85) * (.71+.43*clump);
+        float size = (.015 + seed.z*.032 + .274*wash*wash) * (1.+.29*age);
+        gl_PointSize = clamp(size*pixels/max(.3,-eye.z),1.,135.);
+        float density = (.55+.45*seed.w) * (1.-wash*.863) * (.66+.52*clump);
         density *= smoothstep(.0,.152,t) * (1.-smoothstep(.58,.98,t)) * flow;
-        density *= 1.-.44*abs(position.y);
-        mist = vec4(mix(vec3(.588,.769,.802),vec3(1.,.882,.834),.49+seed.z*.51), density);
-        skew = side;
+        density *= 1.-.57*abs(position.y);
+        mist = vec4(mix(vec3(.605,.664,.71),vec3(1.,.883,.837),.49+seed.z*.51), density);
+        skew = side*(1.+wash);
       }
     `,
     fragmentShader: `
@@ -140,7 +140,8 @@ function spray(paint: Paint) {
       varying float skew;
       void main(){
         vec2 v = gl_PointCoord-.5;
-        vec2 uv = vec2(dot(v,vec2(.59*skew,-.807))*1.68,dot(v,vec2(.807*skew,.59)));
+        float side = sign(skew);
+        vec2 uv = vec2(dot(v,vec2(.64*side,-.768))*(1.1+abs(skew)),dot(v,vec2(.768*side,.64)));
         float a = max(0.,1.-4.*dot(uv,uv));
         gl_FragColor = vec4(mist.rgb,mist.a*a*a);
       }

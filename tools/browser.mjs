@@ -124,11 +124,13 @@ try {
   check('collision recovers once',s.hits===1 && Math.abs(s.side)<3,s)
   await key('r')
   await advance(122)
+  const beforeBoost = await state()
   await page.keyboard.down('Shift')
   await advance(14)
   s = await state()
   await shot('boost')
-  check('boost speed and cost',s.speed>132 && s.energy<.68,s)
+  check('boost speed and cost',s.speed>132 && s.energy<beforeBoost.energy &&
+    Math.abs(beforeBoost.energy-s.energy-1.4*.219)<.002,{...s,initialEnergy:beforeBoost.energy})
   await page.keyboard.up('Shift')
   await advance(11)
   const cdp = await ctx.newCDPSession(page)
@@ -200,9 +202,39 @@ try {
   await live.keyboard.down('Shift')
   await live.waitForTimeout(2690)
   await live.keyboard.up('Shift')
-  const metrics = await live.evaluate(()=>window.velocity)
   await live.screenshot({path:dir+'/motion.png'})
-  check('real-time production build',metrics.phase==='flying' && metrics.time>7 &&
+  // Follow the rest of the route in real time. Read telemetry at human-scale
+  // intervals and use ordinary held keys, including to exit the S bends.
+  const liveState = () => live.evaluate(()=>window.velocity)
+  const photos = [[2250,'strait'],[3180,'bend'],[4780,'return'],[6340,'final-gate']]
+  let held = '', burning = false
+  const until = Date.now()+100_000
+  while (Date.now()<until) {
+    const current = await liveState()
+    if(current.phase!=='flying') break
+    if(photos.length && current.s>=photos[0][0]) {
+      const [,name] = photos.shift()
+      await live.screenshot({path:dir+'/'+name+'.png'})
+      report.records[name]=current
+    }
+    const d = gates[current.next].side-current.side-current.lateral*.117
+    const desired = Math.abs(d)<3.15 ? '' : d<0 ? 'a' : 'd'
+    if (held!==desired) {
+      if (held) await live.keyboard.up(held)
+      if (desired) await live.keyboard.down(desired)
+      held = desired
+    }
+    const useBoost = current.s<1960 || current.s>5620
+    if (burning!==useBoost) {
+      if (useBoost) await live.keyboard.down('Shift')
+      else await live.keyboard.up('Shift')
+      burning = useBoost
+    }
+    await live.waitForTimeout(155)
+  }
+  const metrics = await liveState()
+  await live.screenshot({path:dir+'/live-finish.png'})
+  check('real-time production build',metrics.phase==='finished' && metrics.next===gates.length &&
     metrics.frames>60,metrics)
   await live.close()
 } catch(error) {

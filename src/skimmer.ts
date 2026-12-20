@@ -34,6 +34,8 @@ export class Skimmer {
   brake = 0
   pitch = 0
   bank = 0
+  rpm = .21
+  power = .075
   travel = 0
   time = 0
 
@@ -47,6 +49,12 @@ export class Skimmer {
 
   get slip() { return angle(this.yaw-this.course) }
   get lateral() { return Math.sin(this.slip)*this.speed }
+  // Differential thrust initiates a turn. Throttle and spool speed have
+  // different time constants, so the exhaust responds before the rotors.
+  thrust(flank: number) {
+    const balance = clamp(this.rate*.73 + this.rollSpeed*.044,-1,1)
+    return clamp(this.power*(1-flank*.165*balance),0,1.08)
+  }
   get pose(): Pose {
     return {x:this.x, y:this.height, z:this.z, yaw:this.yaw, bank:this.bank, pitch:this.pitch, time:this.time}
   }
@@ -58,6 +66,8 @@ export class Skimmer {
     this.speed = speed
     this.steering = this.held = this.rollSpeed = this.rate = this.vertical = 0
     this.bank = this.camRoll = this.pitch = this.boost = this.brake = 0
+    this.rpm = .42
+    this.power = .19
     this.height = 1.03
     this.camHeight = 3.54
   }
@@ -103,6 +113,10 @@ export class Skimmer {
     const front = swell(this.x+forwardX*3,this.z+forwardZ*3,this.time)
     const aft = swell(this.x-forwardX*2,this.z-forwardZ*2,this.time)
     const climb = (this.speed-previousSpeed)/dt
+    const throttle = braking ? .08 : burn ? 1 :
+      clamp(.52+.128*this.speed/cruise+climb*.0057+.039*loaded,.15,.86)
+    this.power = damp(this.power,throttle,braking ? 12 : 7.1,dt)
+    this.rpm = damp(this.rpm,.2+.43*this.speed/topSpeed+.37*this.power,3.8,dt)
     this.pitch = damp(this.pitch,(front-aft)*.122+climb*.00058+this.boost*.014,9.1,dt)
 
     // Lift on the inside wing rises ahead of the roll. A damped suspension

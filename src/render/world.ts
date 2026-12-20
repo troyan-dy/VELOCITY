@@ -4,6 +4,7 @@ import type { Flight } from '../flight.ts'
 import { makeHull } from './hull.ts'
 import { paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
+import { Propulsion } from './propulsion.ts'
 import { makeRings } from './rings.ts'
 import { makeSky } from './sky.ts'
 import { makeStones } from './stone.ts'
@@ -15,6 +16,7 @@ export class World {
   private camera = new T.PerspectiveCamera(58,2,.095,2100)
   private materials = paint()
   private ship = makeHull(this.materials)
+  private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
   private height = 0
@@ -27,12 +29,14 @@ export class World {
     })
     this.renderer.setClearColor(0xe88781)
     this.scene.add(makeSky(this.materials),makeStones(this.materials),makeRings(this.materials))
-    this.ship.add(this.wake.emitters)
+    this.ship.add(this.engines.metal,this.engines.fire)
     // Only the environment goes into the mirror. Both passes share the same scene.
     for (const part of [this.ship,this.wake.group,this.ocean.mesh]) {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
     }
+    this.ship.layers.enable(0)
+    this.engines.metal.traverse(child=>child.layers.enable(0))
     this.camera.layers.enable(1)
     this.resize()
   }
@@ -83,6 +87,7 @@ export class World {
     camera.position.set(pose.x - Math.sin(a)*follow, f.camHeight, pose.z + Math.cos(a)*follow)
     camera.rotation.set(-.042, -a-f.rate*.041, -f.camRoll, 'YXZ')
     const pixels = this.height*.5 / Math.tan(camera.fov*Math.PI/360)
+    this.engines.update(f)
     this.wake.update(f,pixels,this.quality)
     this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course,f.speed)
     this.renderer.render(this.scene,camera)

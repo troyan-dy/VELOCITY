@@ -111,11 +111,7 @@ function spine(mesh: Hull, sign: number) {
 function turbine(mesh: Hull, sign: number) {
   mesh.lathe(sign*.824,-.049,[
     [-2.54,.079,shadow],[-1.28,.281,rib],[.61,.356,carbon],
-    [2.14,.353,carbon],[2.43,.352,shadow],[2.73,.348,rib],
-    [2.79,.337,titanium],[2.83,.34,carbon],[2.965,.324,carbon],
-    [3.012,.309,titanium],[3.031,.277,alloy],[3.031,.261,shadow],
-    [3.009,.251,rib],[3.006,.238,titanium],[2.95,.208,shadow],
-    [2.95,.001,carbon],
+    [2.14,.353,carbon],[2.43,.352,shadow],[2.531,.339,rib],
   ])
   const sections = [
     [-1.57,.20,.307,.65,.87,.146,1.172,.02],
@@ -197,6 +193,7 @@ export function makeHull(paint: Paint) {
     `,
     fragmentShader: `
       uniform vec3 sunDir;
+      uniform vec4 nozzles[2];
       uniform sampler2D noiseMap;
       varying vec3 world, nrm, local;
       varying vec4 coat;
@@ -220,8 +217,10 @@ export function makeHull(paint: Paint) {
         col += vec3(.96,.72,.56) * pow(spec,248.) * metal*.86;
         float gap = smoothstep(.008,.137,abs(abs(local.x)-.336));
         col *= mix(.64+.36*gap,1.,smoothstep(.15,.43,local.y));
-        float nozzle = distance(vec2(abs(local.x),local.y),vec2(.824,-.049));
-        col += vec3(.003,.287,.419)*exp(-nozzle*4.)*smoothstep(2.4,3.04,local.z);
+        vec4 nozzle = local.x<0. ? nozzles[0] : nozzles[1];
+        vec3 lightDir = nozzle.xyz-world;
+        float bounce = nozzle.w/(1.+12.*dot(lightDir,lightDir));
+        col += vec3(.006,.173,.264)*bounce*(.41+max(0.,dot(n,normalize(lightDir))));
         col += .021*(texture2D(noiseMap,local.xz*.87).g-.5);
         gl_FragColor = vec4(col,1.);
       }

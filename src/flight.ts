@@ -107,6 +107,8 @@ export class Flight extends Skimmer {
     this.recovery = Math.max(0,this.recovery-step)
     if (this.interrupted) {
       this.time += step
+      this.power *= .89
+      this.rpm *= .963
       if (this.recovery <= .74) this.relaunch()
       return
     }

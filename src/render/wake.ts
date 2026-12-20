@@ -3,84 +3,6 @@ import { clamp, mix, random } from '../course.ts'
 import type { Flight, Pose } from '../flight.ts'
 import type { Paint } from './maps.ts'
 
-const glow = {
-  transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true,
-  blending: T.AdditiveBlending,
-}
-
-function nozzle() {
-  const geo = new T.PlaneGeometry(1.72,1.72)
-  const mat = new T.ShaderMaterial({
-    ...glow,
-    vertexShader: `
-      varying vec2 coord;
-      void main(){
-        coord = uv-.5;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.);
-      }
-    `,
-    fragmentShader: `
-      varying vec2 coord;
-      void main(){
-        float d = length(coord) * 7.24;
-        float falloff = exp(-1.37*d*d);
-        float iris = 1.-smoothstep(.85,1.,d);
-        float halo = exp(-.59*d*d);
-        float core = exp(-3.84*d*d);
-        vec3 col = vec3(.01,.297,.442)*halo + vec3(.002,.383,.752)*iris;
-        col += vec3(.124,.832,1.)*falloff + vec3(1.,.98,1.)*core;
-        col += vec3(.004,.34,.49) * exp(-abs(d-.899)*26.);
-        gl_FragColor = vec4(col,1.);
-      }
-    `,
-  })
-  const group = new T.Group()
-  for (const sign of [-1,1]) {
-    const disk = new T.Mesh(geo,mat)
-    disk.position.set(sign*.824,-.049,3.04)
-    disk.renderOrder = 5
-    group.add(disk)
-  }
-  return group
-}
-
-function trail(sign: number, paint: Paint, thrust: {value:number}, flow: {value:number}) {
-  const g = new T.PlaneGeometry(1,1,1,26)
-  const m = new T.ShaderMaterial({
-    ...glow, uniforms: {...paint, thrust, flow, sideSign: {value:sign}},
-    vertexShader: `
-      varying vec2 st;
-      void main(){
-        st = vec2(uv.x*2.-1.,1.-uv.y);
-        gl_Position = projectionMatrix * viewMatrix * vec4(position,1.);
-      }
-    `,
-    fragmentShader: `
-      uniform float clock, thrust, flow, sideSign;
-      varying vec2 st;
-      void main(){
-        float y = st.y * 8.;
-        float d = abs(st.x);
-        float glow = exp(-5.3*d*d);
-        float beam = exp(-48.*d*d);
-        float hot = exp(-284.*d*d);
-        float power = .26+.74*flow;
-        float fade = exp(-y*(1.37-flow)*1.35 / (1.+thrust*.89));
-        float lines = .5+.5*sin(st.x*41.+sideSign*2.7 + sin(st.x*38.+clock*4.) + st.y*3.);
-        vec3 col = vec3(.001,.215,.306)*glow*exp(-y*.42) * (1.-d);
-        col += vec3(.022,.734,.893)*(beam*.69 + glow*.33*lines)*fade;
-        col += vec3(1.,1.,1.)*hot*pow(fade,2.07);
-        col += vec3(.03,.25,.27) * exp(-abs(d-.25)*52.)*fade;
-        gl_FragColor = vec4(col*power*(1.+thrust*.72)*(1.-smoothstep(.53,1.,st.y)),1.);
-      }
-    `,
-  })
-  const mesh = new T.Mesh(g,m)
-  mesh.frustumCulled = false
-  mesh.renderOrder = 6
-  return mesh
-}
-
 function spray(paint: Paint) {
   const geo = new T.BufferGeometry(), rng = random(734)
   const count = 16384
@@ -199,15 +121,11 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
 
 export class Wake {
   group = new T.Group()
-  emitters = nozzle()
   private foam: ReturnType<typeof spray>
-  private jets: ReturnType<typeof trail>[]
 
   constructor(paint: Paint) {
     this.foam = spray(paint)
-    const u = this.foam.uniforms
-    this.jets = [-1,1].map(s => trail(s,paint,u.thrust,u.flow))
-    this.group.add(froth(this.foam,-1),froth(this.foam,1),this.foam.points,...this.jets)
+    this.group.add(froth(this.foam,-1),froth(this.foam,1),this.foam.points)
   }
   update(flight: Flight, pixels: number, quality: number) {
     const {points,uniforms:u,count} = this.foam
@@ -239,21 +157,6 @@ export class Wake {
     for (let i = 0; i <= 16; ++i) {
       const p = sample(i*.5), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
       u.trail.value[i].set(p.x-1.54*sin,p.z+1.54*cos,cos,sin)
-    }
-    for (let j = 0; j < this.jets.length; j++) {
-      const sign = j*2-1, attr = this.jets[j].geometry.getAttribute('position')
-      for (let row = 0; row <= 26; row++) {
-        const d = row*8/26, p = sample(d)
-        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
-        const y = p.y - Math.sin(p.bank)*sign*.824 - .049*Math.cos(p.bank) - 3.045*Math.sin(p.pitch)
-        const x = Math.cos(p.bank)*sign*.824 - .049*Math.sin(p.bank)
-        const radius = .393 + d*.087
-        for(let col=0; col<2; ++col) {
-          const side = x + radius * (2*col-1)
-          attr.setXYZ(row*2+col, p.x+cos*side-sin*3.045, y, p.z+sin*side+cos*3.045)
-        }
-      }
-      attr.needsUpdate = true
     }
   }
 }

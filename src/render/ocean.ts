@@ -60,6 +60,7 @@ export class Ocean {
         uniform mat4 mirrorVP;
         uniform vec3 sunDir;
         uniform vec4 hull;
+        uniform vec4 nozzles[2];
         uniform float clock, speed;
         varying vec3 world;
         varying vec2 swell;
@@ -73,6 +74,15 @@ export class Ocean {
           vec2 n = longWave.xy * vec2(.113,.148)
              + (shortWave.xy*rot)*vec2(.085,.112) + fine.xy*.046;
           return vec3(n, longWave.b+.62*shortWave.b+.32*fine.b);
+        }
+
+        float exhaust(vec3 reflected, vec4 engine) {
+          vec3 l = engine.xyz-world;
+          l.xz -= hull.zw*.66;
+          float r2 = dot(l,l);
+          float specular = pow(clamp(dot(normalize(l),reflected),0.,1.),74.);
+          float glow = (specular*.57+.38)/(1.+r2*1.1);
+          return engine.w*glow;
         }
 
         vec3 sampleSea(vec3 dir, vec2 p, float dist, float chop) {
@@ -120,6 +130,10 @@ export class Ocean {
           surf = mix(surf,vec3(.546,.395,.439),glancing*.38);
           float farFog = smoothstep(76.,740.,dist);
           surf = mix(surf,vec3(.898,.531,.512),farFog*.91);
+          if (dist<17.) {
+            float light = exhaust(ray,nozzles[0])+exhaust(ray,nozzles[1]);
+            surf += vec3(.002,.49,.695)*light*(1.-smoothstep(11.,17.,dist));
+          }
           return surf;
         }
 
@@ -141,9 +155,6 @@ export class Ocean {
           vec2 local = (world.xz-hull.xy) * mat2(-hull.w,hull.z,-hull.z,-hull.w);
           float occlusion = exp(-.28*local.x*local.x-.076*local.y*local.y);
           col *= 1.-.72*occlusion;
-          float trace = exp(-3.9*pow(abs(abs(local.x)-1.04),2.)) * smoothstep(.6,2.7,local.y)
-                      * (1.-smoothstep(2.4,8.,local.y));
-          col += vec3(.0,.193,.256)*trace;
           gl_FragColor = vec4(col,1.);
         }
       `,

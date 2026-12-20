@@ -4,7 +4,7 @@
 
 ## Запуск и воспроизведение
 
-Откройте `VELOCITY.html` двойным щелчком. На этой машине рядом лежат [каталог сборок](builds/index.html), [версия 8ae92cf](builds/VELOCITY-8ae92cf.html), [короткий фрагмент](builds/VELOCITY-preview.mp4) и [видеоповтор](builds/VELOCITY-8ae92cf.mp4). Файлы в `builds/` остаются локальными. Для новой копии репозитория в [README](README.md) описаны сборка, запись и управление.
+В [релизе v1.0.0](https://github.com/troyan-dy/VELOCITY/releases/tag/v1.0.0) доступны [игра](https://github.com/troyan-dy/VELOCITY/releases/download/v1.0.0/VELOCITY.html), [короткий фрагмент](https://github.com/troyan-dy/VELOCITY/releases/download/v1.0.0/VELOCITY-preview.mp4) и [видеоповтор](https://github.com/troyan-dy/VELOCITY/releases/download/v1.0.0/VELOCITY-8ae92cf.mp4). Откройте скачанный HTML двойным щелчком. Локальный каталог версий создаётся в `builds/index.html`. В [README](README.md) описаны сборка, запись и управление.
 
 Первые три секунды можно лететь прямо. Для прохода по центру в видеоповторе через секунду после старта нажата A на 0,1 с. Эта небольшая поправка меняет курс на 2,41°. Обе траектории сняты из игры. Материалы, камера и физика совпадают с обычным заездом.
 

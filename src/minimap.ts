@@ -31,6 +31,8 @@ export const OFF_ROUTE = 80
 export const WRONG_WAY = 1.9
 
 const SVG = 'http://www.w3.org/2000/svg'
+const TURN_EDGE_RANGE = 1000
+const CUE_GAP = 10
 let uid = 0
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -51,11 +53,14 @@ export function radarTransform(x: number, z: number, yaw: number) {
   return `translate(0 ${CRAFT_Y}) rotate(${fmt(-deg(yaw))}) translate(${fmt(-x * SCALE)} ${fmt(-z * SCALE)})`
 }
 
-// Pulls a point back onto a circle around the disc centre when it lies outside.
-export function pin(x: number, y: number, limit: number) {
-  const d = Math.hypot(x, y)
-  if (d <= limit) return { x, y, edge: false }
-  return { x: x * limit / d, y: y * limit / d, edge: true }
+// Intersect the ray from the icon with the circular rim. The craft sits
+// below the centre, so a radial clamp would point sideways targets down.
+export function pin(x: number, y: number, limit: number, originY = 0) {
+  if (x*x + y*y <= limit*limit) return { x, y, edge: false }
+  const d = Math.hypot(x, y - originY)
+  const dx = x/d, dy = (y - originY)/d
+  const reach = Math.sqrt(limit*limit - (originY*dx)**2) - originY*dy
+  return { x: dx*reach, y: originY + dy*reach, edge: true }
 }
 
 // Evenly spaced stations along the guide curve, both ends included.
@@ -114,9 +119,10 @@ export function findTurns(track: Route, step = 10, minAngle = 0.2, minRate = 0.0
 
 // Indices of the next turns whose apex is still ahead of station s.
 export function upcoming(turns: readonly Turn[], s: number, count = 2) {
+  const at = Number.isFinite(s) ? Math.max(0, s) : 0
   const out: number[] = []
   for (let i = 0; i < turns.length && out.length < count; i++) {
-    if (turns[i].apex > s) out.push(i)
+    if (turns[i].apex > at) out.push(i)
   }
   return out
 }
@@ -216,7 +222,7 @@ export class Minimap {
     this.apexes = this.turns.map(t => track.at(t.apex))
 
     const svg = node(doc, 'svg', {
-      class: 'vmm-radar', viewBox: `${-R - 4} ${-R - 4} ${2 * R + 8} ${2 * R + 8}`,
+      class: 'vmm-radar', viewBox: `${-R - 4} ${-R - 4} ${2 * R + 8} ${2 * R + 20}`,
       fill: 'none', role: 'img', 'aria-label': 'Карта трассы',
     })
     this.element = svg
@@ -268,7 +274,7 @@ export class Minimap {
     this.bar = node(doc, 'path', { class: 'vmm-bar' }, this.gate)
     node(doc, 'path', { class: 'vmm-tip', d: 'M0 -3.6 3 1.8H-3Z' }, this.gate)
     node(doc, 'path', { class: 'vmm-craft', d: 'M0 -5 3.6 3.4 0 1.7-3.6 3.4Z', transform: `translate(0 ${CRAFT_Y})` }, svg)
-    this.count = node(doc, 'text', { class: 'vmm-count', x: 0, y: R - 6, 'text-anchor': 'middle' }, svg)
+    this.count = node(doc, 'text', { class: 'vmm-count', x: 0, y: R + 12, 'text-anchor': 'middle' }, svg)
 
     host.replaceChildren(svg)
     const start = track.at(0)
@@ -278,12 +284,13 @@ export class Minimap {
   update(f: RadarState) {
     if (!Number.isFinite(f.x) || !Number.isFinite(f.z) || !Number.isFinite(f.yaw)) return
     const { track, last } = this, R = RADIUS
-    const p = progress(track, f.s, f.next)
+    const s = station(track, f.s)
+    const p = progress(track, s, f.next)
     const next = p.done ? -1 : p.current - 1
 
     this.map.setAttribute('transform', radarTransform(f.x, f.z, f.yaw))
     this.north.setAttribute('transform', `rotate(${fmt(-deg(f.yaw))})`)
-    this.ahead.setAttribute('stroke-dashoffset', fmt(p.done ? -track.finish : -station(track, f.s)))
+    this.ahead.setAttribute('stroke-dashoffset', fmt(p.done ? -track.finish : -s))
 
     if (next !== last.next) {
       last.next = next
@@ -298,17 +305,28 @@ export class Minimap {
       this.arc.setAttribute('stroke-dasharray', pct + ' 100')
     }
 
+    const status = routeStatus(track, f)
+    const off = next >= 0 && status.off
+    flag(this.element, 'data-off', off)
+    if (off) {
+      const q = project(status.x, status.z, f.x, f.z, f.yaw), m = pin(q.x, q.y + CRAFT_Y, R - 3, CRAFT_Y)
+      this.tether.setAttribute('x2', fmt(m.x))
+      this.tether.setAttribute('y2', fmt(m.y))
+    }
+
+    let gatePos: ReturnType<typeof pin> | undefined
     if (next >= 0) {
       // Inside the disc the gate is a bar across its true heading; beyond
       // the edge it becomes a tip pointing towards it.
       const g = track.gates[next], q = project(g.x, g.z, f.x, f.z, f.yaw)
-      const m = pin(q.x, q.y + CRAFT_Y, R - 5)
-      const turn = m.edge ? deg(Math.atan2(m.x, -m.y)) : deg(g.yaw - f.yaw)
+      const m = pin(q.x, q.y + CRAFT_Y, R - 5, CRAFT_Y)
+      const turn = m.edge ? deg(Math.atan2(q.x, -q.y)) : deg(g.yaw - f.yaw)
       this.gate.setAttribute('transform', `translate(${fmt(m.x)} ${fmt(m.y)}) rotate(${fmt(turn)})`)
       flag(this.gate, 'data-edge', m.edge)
+      gatePos = m
     }
 
-    const ids = next >= 0 ? upcoming(this.turns, f.s) : []
+    const ids = next >= 0 ? upcoming(this.turns, s) : []
     const key = ids.join()
     if (key !== last.turns) {
       last.turns = key
@@ -318,26 +336,35 @@ export class Minimap {
         else arc.setAttribute('data-rank', String(rank + 1))
       })
     }
+    let prevMark: { x: number; y: number } | undefined
     this.marks.forEach((mark, i) => {
       const t = i < ids.length ? this.turns[ids[i]] : undefined
-      flag(mark, 'data-idle', !t)
-      if (!t) return
-      // A chevron on the inside of the bend points the way it turns.
-      const a = this.apexes[ids[i]], rel = a.yaw - f.yaw, side = Math.sign(t.angle)
-      const q = project(a.x, a.z, f.x, f.z, f.yaw)
-      const m = pin(q.x + side * 5 * Math.cos(rel), q.y + CRAFT_Y + side * 5 * Math.sin(rel), R - 6)
+      let m: ReturnType<typeof pin> | undefined
+      let rel = 0, side = 0
+      if (t) {
+        // A chevron on the inside of the bend points the way it turns.
+        const a = this.apexes[ids[i]]
+        rel = a.yaw - f.yaw
+        side = Math.sign(t.angle)
+        const q = project(a.x, a.z, f.x, f.z, f.yaw)
+        const pos = pin(q.x + side * 5 * Math.cos(rel), q.y + CRAFT_Y + side * 5 * Math.sin(rel), R - 6)
+        // Inside the disc both upcoming chevrons sit on their bends; outside
+        // it only an imminent primary turn ahead on-course may pin to the rim,
+        // keeping far or wrong-way turns from stacking on the edge.
+        const distM = Math.hypot(q.x, q.y) / SCALE
+        const nearTurn = i === 0 && !off && q.y < 0
+          && t.apex - s <= TURN_EDGE_RANGE && distM <= TURN_EDGE_RANGE
+        const overlapsTurn = prevMark && Math.hypot(pos.x - prevMark.x, pos.y - prevMark.y) < CUE_GAP
+        const overlapsGate = gatePos && Math.hypot(pos.x - gatePos.x, pos.y - gatePos.y) < CUE_GAP
+        if ((!pos.edge || nearTurn) && !overlapsTurn && !overlapsGate) m = pos
+      }
+      flag(mark, 'data-idle', !m)
+      flag(mark, 'data-edge', Boolean(m?.edge))
+      if (!m) return
+      prevMark = m
       mark.setAttribute('transform',
         `translate(${fmt(m.x)} ${fmt(m.y)}) rotate(${fmt(deg(rel) + (side > 0 ? 0 : 180))})`)
     })
-
-    const status = routeStatus(track, f)
-    const off = next >= 0 && status.off
-    flag(this.element, 'data-off', off)
-    if (off) {
-      const q = project(status.x, status.z, f.x, f.z, f.yaw), m = pin(q.x, q.y + CRAFT_Y, R - 3)
-      this.tether.setAttribute('x2', fmt(m.x))
-      this.tether.setAttribute('y2', fmt(m.y))
-    }
   }
 
   // Upcoming gates after the emphasised one; passed gates are dropped.
@@ -361,6 +388,17 @@ export function previewRoute(host: HTMLElement, track: Route, width = 170, heigh
   const doc = host.ownerDocument, id = 'vmm' + ++uid
   const view = fit(sample(track, 0, track.finish, 25), width, height, 5)
   const pts = view.points, a = pts[0], b = pts[pts.length - 1]
+  let gx2 = b.x, gy2 = b.y
+  // Closed loops share start and finish coordinates; aim the gradient across
+  // the widest span from start so SVG does not collapse it to a flat colour.
+  if (Math.hypot(gx2 - a.x, gy2 - a.y) < 2) {
+    let best = 0
+    for (const p of pts) {
+      const dist = Math.hypot(p.x - a.x, p.y - a.y)
+      if (dist > best) { best = dist; gx2 = p.x; gy2 = p.y }
+    }
+    if (best < 1) { gx2 = a.x + Math.max(width, 1); gy2 = a.y }
+  }
   const km = (track.finish / 1000).toFixed(2).replace('.', ',')
   const svg = node(doc, 'svg', {
     class: 'vmm-preview', viewBox: `0 0 ${width} ${height}`, fill: 'none',
@@ -368,7 +406,7 @@ export function previewRoute(host: HTMLElement, track: Route, width = 170, heigh
   })
   const grad = node(doc, 'linearGradient', {
     id: id + '-route', gradientUnits: 'userSpaceOnUse',
-    x1: fmt(a.x), y1: fmt(a.y), x2: fmt(b.x), y2: fmt(b.y),
+    x1: fmt(a.x), y1: fmt(a.y), x2: fmt(gx2), y2: fmt(gy2),
   }, node(doc, 'defs', {}, svg))
   node(doc, 'stop', { offset: 0, 'stop-color': '#ffae4e' }, grad)
   node(doc, 'stop', { offset: 1, 'stop-color': '#8eefff' }, grad)

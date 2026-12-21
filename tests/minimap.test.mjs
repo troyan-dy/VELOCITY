@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CRAFT_Y, Minimap, OFF_ROUTE, findTurns, fit, pin, previewRoute, progress,
-  project, radarTransform, routeStatus, sample, upcoming,
+  CRAFT_Y, Minimap, OFF_ROUTE, RADIUS, findTurns, fit, pin, previewRoute,
+  progress, project, radarTransform, routeStatus, sample, upcoming,
 } from '../src/minimap.ts'
 
 const near = (actual, expected, eps = 1e-6, label = '') =>
@@ -94,6 +94,9 @@ test('upcoming returns the next two turns ahead of the craft', () => {
   assert.deepEqual(upcoming(turns, 150), [1, 2])
   assert.deepEqual(upcoming(turns, 500), [2])
   assert.deepEqual(upcoming(turns, 1000), [])
+  assert.deepEqual(upcoming(turns, NaN), [0, 1])
+  assert.deepEqual(upcoming(turns, -50), [0, 1])
+  assert.deepEqual(upcoming(turns, Infinity), [0, 1])
 })
 
 test('off route by distance and by wrong-way travel', () => {
@@ -197,6 +200,124 @@ test('Minimap mounts, tracks turns, flags off route and finishes', () => {
   assert.equal(svg.getAttribute('aria-label'), 'Ворота 8 из 8')
 })
 
+const translateOf = el => {
+  const m = el.getAttribute('transform')?.match(/translate\(([-\d.]+) ([-\d.]+)\)/)
+  assert.ok(m, `missing translate on ${el.getAttribute('class')}`)
+  return { x: Number(m[1]), y: Number(m[2]) }
+}
+const rotateOf = el => {
+  const m = el.getAttribute('transform')?.match(/rotate\(([-\d.]+)\)/)
+  assert.ok(m, `missing rotate on ${el.getAttribute('class')}`)
+  return Number(m[1])
+}
+
+test('Minimap clamps non-finite station consistently for upcoming turns', () => {
+  const host = fakeHost()
+  const radar = new Minimap(host, bends)
+  const svg = host.children[0]
+  const p = bends.at(650)
+  radar.update({ x: p.x, z: p.z, s: 650, yaw: p.yaw, next: 2 })
+  assert.deepEqual(byClass(svg, 'vmm-turn').map(a => a.getAttribute('data-rank')), [null, '1'])
+
+  radar.update({ x: 0, z: 0, s: NaN, yaw: 0, next: 0 })
+  assert.deepEqual(byClass(svg, 'vmm-turn').map(a => a.getAttribute('data-rank')), ['1', '2'])
+  assert.equal(byClass(svg, 'vmm-mark')[0].hasAttribute('data-idle'), false)
+  assert.equal(byClass(svg, 'vmm-ahead')[0].getAttribute('stroke-dashoffset'), '0')
+})
+
+test('out-of-range turn chevrons do not pile up at the rim and yield to the next gate', () => {
+  const longStraight = makeTrack(
+    s => ramp(s, 1800, 2000) * Math.PI / 2 - ramp(s, 2300, 2500) * Math.PI / 2,
+    3000,
+  )
+  const host = fakeHost()
+  const radar = new Minimap(host, longStraight)
+  const svg = host.children[0]
+  const marks = byClass(svg, 'vmm-mark')
+  const gate = byClass(svg, 'vmm-gate')[0]
+
+  // Far turns (> 1 km ahead) stay hidden rather than overlapping at the rim.
+  assert.equal(marks[0].hasAttribute('data-idle'), true)
+  assert.equal(marks[1].hasAttribute('data-idle'), true)
+
+  // Imminent primary turn ahead on-course warns at the rim while secondary stays hidden.
+  const mid = longStraight.at(1050)
+  radar.update({ x: mid.x, z: mid.z, s: 1050, yaw: mid.yaw, next: 4 })
+  assert.equal(marks[0].hasAttribute('data-idle'), false)
+  assert.equal(marks[0].hasAttribute('data-edge'), true)
+  assert.equal(marks[1].hasAttribute('data-idle'), true)
+
+  // Cyan next gate keeps priority when pinned in the same rim sector.
+  radar.update({ x: mid.x, z: mid.z, s: 1050, yaw: mid.yaw, next: 6 })
+  assert.equal(gate.hasAttribute('data-edge'), true)
+  assert.equal(marks[0].hasAttribute('data-idle'), true)
+
+  // Two close turns: never overlap at the rim, both show once inside the disc.
+  const closeBends = makeTrack(
+    s => ramp(s, 800, 900) * 0.6 - ramp(s, 950, 1050) * 0.6,
+    1500,
+  )
+  const closeHost = fakeHost()
+  const closeRadar = new Minimap(closeHost, closeBends)
+  const closeMarks = byClass(closeHost.children[0], 'vmm-mark')
+  assert.equal(closeMarks[0].hasAttribute('data-idle'), false)
+  assert.equal(closeMarks[0].hasAttribute('data-edge'), true)
+  assert.equal(closeMarks[1].hasAttribute('data-idle'), true)
+
+  const nearBends = closeBends.at(400)
+  closeRadar.update({ x: nearBends.x, z: nearBends.z, s: 400, yaw: nearBends.yaw, next: 1 })
+  assert.equal(closeMarks[0].hasAttribute('data-idle'), false)
+  assert.equal(closeMarks[0].hasAttribute('data-edge'), false)
+  assert.equal(closeMarks[1].hasAttribute('data-idle'), false)
+  assert.equal(closeMarks[1].hasAttribute('data-edge'), false)
+  const p0 = translateOf(closeMarks[0]), p1 = translateOf(closeMarks[1])
+  assert.ok(Math.hypot(p1.x - p0.x, p1.y - p0.y) >= 10, 'in-disc turn chevrons stay separated')
+})
+
+test('a pinned gate stays on the ray from the craft, including at the sides', () => {
+  const host = fakeHost()
+  const radar = new Minimap(host, straight)
+  const gate = byClass(host, 'vmm-gate')[0]
+  for (const yaw of [Math.PI / 2, -Math.PI / 2, Math.PI * .8, -.3]) {
+    const target = straight.gates[5]
+    radar.update({ x: 0, z: 0, s: 0, yaw, next: 5 })
+    const q = project(target.x, target.z, 0, 0, yaw)
+    const p = translateOf(gate)
+    assert.ok(gate.hasAttribute('data-edge'))
+    near(Math.hypot(p.x, p.y), RADIUS - 5, .01)
+    const bearing = Math.atan2(q.x, -q.y)
+    near(rotateOf(gate), bearing * 180 / Math.PI, .02)
+    near(Math.atan2(p.x, CRAFT_Y - p.y), bearing, .001)
+  }
+})
+
+test('reversing keeps the bottom gate pointer clear of the progress label and rim turn arrows', () => {
+  const host = fakeHost()
+  const radar = new Minimap(host, straight)
+  const svg = host.children[0]
+  radar.update({ x: 0, z: 0, s: 0, yaw: Math.PI, next: 2 })
+  assert.equal(svg.hasAttribute('data-off'), true)
+
+  const gate = byClass(svg, 'vmm-gate')[0]
+  assert.equal(gate.hasAttribute('data-edge'), true)
+  const gatePos = translateOf(gate)
+  assert.ok(gatePos.y > 40, 'far behind gate pins to bottom rim')
+  near(Math.abs(rotateOf(gate)), 180, 1, 'gate tip points back toward gate')
+
+  const [, vbY, , vbH] = svg.getAttribute('viewBox').split(' ').map(Number)
+  const countY = Number(byClass(svg, 'vmm-count')[0].getAttribute('y'))
+  assert.ok(countY > RADIUS, 'counter sits outside the radar ring')
+  assert.ok(countY < vbY + vbH, 'counter stays inside the SVG viewBox')
+  assert.ok(countY - gatePos.y >= 12, 'counter clears bottom gate pointer')
+
+  const bendsHost = fakeHost()
+  const bendsRadar = new Minimap(bendsHost, bends)
+  bendsRadar.update({ x: 0, z: 0, s: 0, yaw: Math.PI, next: 2 })
+  const bendsMarks = byClass(bendsHost.children[0], 'vmm-mark')
+  assert.equal(bendsMarks[0].hasAttribute('data-idle'), true)
+  assert.equal(bendsMarks[1].hasAttribute('data-idle'), true)
+})
+
 test('previewRoute replaces host content with a scoped gradient route', () => {
   const host = fakeHost()
   const first = previewRoute(host, bends)
@@ -207,4 +328,26 @@ test('previewRoute replaces host content with a scoped gradient route', () => {
   const stroke = s => byClass(s, 'vmm-line')[0].getAttribute('stroke')
   assert.match(stroke(second), /^url\(#vmm\d+-route\)$/)
   assert.notEqual(stroke(first), stroke(second))
+})
+
+test('previewRoute avoids a degenerate gradient when start and finish coincide', () => {
+  const loop = makeTrack(s => 2 * Math.PI * s / 1600, 1600)
+  const svg = previewRoute(fakeHost(), loop)
+  const grad = all(svg).find(n => n.tag === 'linearGradient')
+  assert.ok(grad)
+  const span = Math.hypot(
+    Number(grad.getAttribute('x2')) - Number(grad.getAttribute('x1')),
+    Number(grad.getAttribute('y2')) - Number(grad.getAttribute('y1')),
+  )
+  assert.ok(span > 10, `expected non-degenerate loop gradient, got span ${span}`)
+
+  const point = { finish: 0, gates: [], at: () => ({ x: 0, z: 0, yaw: 0 }) }
+  const degSvg = previewRoute(fakeHost(), point)
+  const degGrad = all(degSvg).find(n => n.tag === 'linearGradient')
+  assert.ok(degGrad)
+  const degSpan = Math.hypot(
+    Number(degGrad.getAttribute('x2')) - Number(degGrad.getAttribute('x1')),
+    Number(degGrad.getAttribute('y2')) - Number(degGrad.getAttribute('y1')),
+  )
+  assert.ok(degSpan > 10, `expected non-degenerate point gradient, got span ${degSpan}`)
 })

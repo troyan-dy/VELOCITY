@@ -1,3 +1,6 @@
+import { routes } from './routes.ts'
+import type { Route } from './routes.ts'
+
 export const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
 export const smooth = (x: number) => clamp(x) ** 2 * (3 - 2 * clamp(x))
@@ -21,24 +24,32 @@ const headings = [
 ]
 export const finish = 6430
 
-const path = [{ x: 0, z: 0, yaw: 0 }]
-for (let s = 1, i = 1; s <= finish + 365; ++s) {
-  if (s > headings[i][0]) i++
-  const [a, left] = headings[i - 1], [b, right] = headings[i]
-  const yaw = mix(left, right, smooth((s - a) / (b - a))) * Math.PI / 180
-  const p = path[s - 1], mid = (yaw + p.yaw) / 2
-  path.push({ x: p.x + Math.sin(mid), z: p.z - Math.cos(mid), yaw })
+export interface Station { x: number; z: number; yaw: number }
+
+// Integrates a unit-step guide curve from [station m, heading°] keys.
+function trace(keys: number[][], length: number) {
+  const path: Station[] = [{ x: 0, z: 0, yaw: 0 }]
+  for (let s = 1, i = 1; s <= length; ++s) {
+    if (s > keys[i][0]) i++
+    const [a, left] = keys[i - 1], [b, right] = keys[i]
+    const yaw = mix(left, right, smooth((s - a) / (b - a))) * Math.PI / 180
+    const p = path[s - 1], mid = (yaw + p.yaw) / 2
+    path.push({ x: p.x + Math.sin(mid), z: p.z - Math.cos(mid), yaw })
+  }
+  function at(s: number, side = 0): Station {
+    const idx = clamp(Math.floor(s), 0, path.length - 2), t = s - idx
+    const a = path[idx], b = path[idx + 1], yaw = mix(a.yaw, b.yaw, t)
+    return {
+      x: mix(a.x, b.x, t) + side * Math.cos(yaw),
+      z: mix(a.z, b.z, t) + side * Math.sin(yaw),
+      yaw,
+    }
+  }
+  return { path, at }
 }
 
-export function at(s: number, side = 0) {
-  const idx = clamp(Math.floor(s), 0, path.length - 2), t = s - idx
-  const a = path[idx], b = path[idx + 1], yaw = mix(a.yaw, b.yaw, t)
-  return {
-    x: mix(a.x, b.x, t) + side * Math.cos(yaw),
-    z: mix(a.z, b.z, t) + side * Math.sin(yaw),
-    yaw,
-  }
-}
+const tide = trace(headings, finish + 365)
+export const at = tide.at
 
 export const gates = [
   [229, -9.6, 19.8], [424, -2.5, 20.5], [626, 9, 18.7], [807, -6, 18],
@@ -59,8 +70,29 @@ export interface Slab {
   grade?: number
 }
 export const slabs: Slab[] = []
-function stone(x: number, z: number, w: number, d: number, h: number, yaw: number, lean: number, pitch = 0, y = -2) {
-  slabs.push({x, z, y, w, d, h, yaw, lean, pitch, seed: slabs.length + 47})
+const { stone, clear, lintel } = workshop(tide, slabs)
+
+// Scenery tools bound to one route. Seeds count from 47 within each course.
+function workshop({ path, at }: ReturnType<typeof trace>, slabs: Slab[]) {
+  return {
+    stone(x: number, z: number, w: number, d: number, h: number, yaw: number, lean: number, pitch = 0, y = -2) {
+      slabs.push({x, z, y, w, d, h, yaw, lean, pitch, seed: slabs.length + 47})
+    },
+    // True when a point keeps `margin` metres from every sampled guide station.
+    clear(x: number, z: number, margin: number) {
+      for (let s = 0; s < path.length; s += 7) {
+        const p = path[s]
+        if ((x - p.x) ** 2 + (z - p.z) ** 2 < margin ** 2) return false
+      }
+      return true
+    },
+    lintel(s: number, flank: number, width: number, depth: number, h: number,
+      level: number, grade: number, sweep = 0) {
+      const p = at(s, flank)
+      slabs.push({x:p.x,z:p.z,y:level,yaw:-p.yaw+sweep,w:width,d:depth,h,grade,
+        lean:.084,pitch:-.027,seed:slabs.length+47})
+    },
+  }
 }
 
 // Framing stones in the approach channel. Positive lean tips a slab east.
@@ -75,13 +107,6 @@ stone(-50, -644, 12, 12, 43, -0.22, 0.29, -0.04)
 stone(426, -910, 40, 42, 87, 0.41, 0.75, 0.08, 28)
 
 const rng = random(1317)
-function clear(x: number, z: number, margin: number) {
-  for (let s = 0; s < path.length; s += 7) {
-    const p = path[s]
-    if ((x - p.x) ** 2 + (z - p.z) ** 2 < margin ** 2) return false
-  }
-  return true
-}
 for (const sign of [-1, 1]) {
   for (let s = 48; s < finish + 180; s += 59 + rng() * 91) {
     if (s > 140 && s < 600) continue
@@ -119,12 +144,6 @@ stone(126,-679,38,33,39,.32,.787,-.116,34)
 
 // Two landmarks on the same sea. These spans join the existing leaning
 // piers, leaving the full water channel open even under the lower edge.
-function lintel(s: number, flank: number, width: number, depth: number, h: number,
-  level: number, grade: number, sweep=0) {
-  const p = at(s,flank)
-  slabs.push({x:p.x,z:p.z,y:level,yaw:-p.yaw+sweep,w:width,d:depth,h,grade,
-    lean:.084,pitch:-.027,seed:slabs.length+47})
-}
 lintel(1468,-41,64,16,15,24.3,.047,.034)
 lintel(1472,33,83,17.4,15,27.75,.047,.034)
 lintel(1469,-1,136,9.3,2.1,22.94,.047,.034)
@@ -144,7 +163,7 @@ export function angle(radians: number) {
   return Math.atan2(Math.sin(radians),Math.cos(radians))
 }
 
-export type Gate = (typeof gates)[number]
+export interface Gate extends Station { s: number; side: number; radius: number }
 export function plane(gate: Gate, x: number, z: number) {
   const dx = x - gate.x, dz = z - gate.z
   const sin = Math.sin(gate.yaw), cos = Math.cos(gate.yaw)
@@ -153,7 +172,7 @@ export function plane(gate: Gate, x: number, z: number) {
 
 // The chart is consulted for recovery and telemetry only. Its coordinates
 // never feed the steering integrator. A local projection also works in reverse.
-export function locate(x: number, z: number, hint: number) {
+function seek(finish: number, at: Course['at'], x: number, z: number, hint: number) {
   let s = clamp(hint,0,finish)
   for (let i=0; i<5; ++i) {
     const p = at(s)
@@ -167,7 +186,7 @@ export function locate(x: number, z: number, hint: number) {
   return {s, side:(x-p.x)*Math.cos(p.yaw)+(z-p.z)*Math.sin(p.yaw)}
 }
 
-const reefs = slabs.filter(rock => rock.y <= 0).map(rock => ({
+const shoal = (slabs: Slab[]) => slabs.filter(rock => rock.y <= 0).map(rock => ({
   ...rock, cos:Math.cos(rock.yaw), sin:Math.sin(rock.yaw),
   reach:Math.hypot(rock.w, rock.d)*.5+11,
 }))
@@ -188,7 +207,7 @@ export interface Collision {
   depth: number
 }
 
-export function collision(x: number, z: number, yaw = 0, bank = 0, height = 1): Collision | null {
+function collide(reefs: ReturnType<typeof shoal>, x: number, z: number, yaw = 0, bank = 0, height = 1): Collision | null {
   const c = Math.cos(yaw), s = Math.sin(yaw)
   const roll = Math.cos(bank), tilt = Math.sin(bank)
   let deepest: Collision | null = null
@@ -227,6 +246,51 @@ export function collision(x: number, z: number, yaw = 0, bank = 0, height = 1): 
   return deepest
 }
 
-export function contact(x: number, z: number, yaw = 0, bank = 0, height = 1) {
-  return collision(x,z,yaw,bank,height)?.id ?? 0
+// Binds recovery and collision queries to one route. The functions close over
+// their chart, so they work when destructured from a Course.
+function navigate(finish: number, at: Course['at'], slabs: Slab[]) {
+  const reefs = shoal(slabs)
+  const locate = (x: number, z: number, hint: number) => seek(finish, at, x, z, hint)
+  const collision = (x: number, z: number, yaw = 0, bank = 0, height = 1) =>
+    collide(reefs, x, z, yaw, bank, height)
+  const contact = (x: number, z: number, yaw = 0, bank = 0, height = 1) =>
+    collision(x, z, yaw, bank, height)?.id ?? 0
+  return { locate, collision, contact }
 }
+
+export const { locate, collision, contact } = navigate(finish, at, slabs)
+
+export interface Course {
+  id: 'tide' | Route['id']
+  name: string
+  // A short Russian description of the driving style.
+  trait: string
+  finish: number
+  gates: Gate[]
+  slabs: Slab[]
+  at: (s: number, side?: number) => Station
+  locate: (x: number, z: number, hint: number) => { s: number; side: number }
+  collision: (x: number, z: number, yaw?: number, bank?: number, height?: number) => Collision | null
+  contact: (x: number, z: number, yaw?: number, bank?: number, height?: number) => number
+}
+
+function build(route: Route): Course {
+  const { id, name, trait, finish, seed } = route
+  // The guide runs past the flag so the roll-out stays charted and clear.
+  const chart = trace(route.headings, finish + 400)
+  const slabs: Slab[] = []
+  route.scenery({ ...workshop(chart, slabs), at: chart.at, rng: random(seed) })
+  const gates = route.gates.map(([s, side, radius]) => ({ s, side, radius, ...chart.at(s, side) }))
+  return { id, name, trait, finish, gates, slabs, at: chart.at, ...navigate(finish, chart.at, slabs) }
+}
+
+// Selectable courses in menu order. The original strait comes first and is
+// also exported through the legacy aliases above.
+export const courses: Course[] = [
+  {
+    id: 'tide', name: 'Закатный пролив',
+    trait: 'Классика · Шиканы между монолитами',
+    finish, gates, slabs, at, locate, collision, contact,
+  },
+  ...routes.map(build),
+]

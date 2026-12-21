@@ -1,0 +1,65 @@
+/* VELOCITY course radar (flight HUD) and route preview (menu).
+   Every selector is scoped by the vmm- prefix. The radar sits at the bottom
+   left of its nearest positioned ancestor, e.g. #hud, mirroring #dial. */
+.vmm-radar {
+  position: absolute;
+  left: 3.26vw;
+  bottom: 3.3vh;
+  width: clamp(140px, 19.5vh, 224px);
+  height: auto;
+  aspect-ratio: 1;
+  overflow: visible;
+  pointer-events: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vmm-radar .vmm-casing { stroke: #031117; stroke-opacity: .5; stroke-width: 4.2; }
+.vmm-behind { stroke: #fff6e8; stroke-opacity: .2; stroke-width: 1.1; }
+.vmm-ahead { stroke: #fff6e8; stroke-opacity: .88; stroke-width: 1.5; transition: stroke-opacity .3s; }
+.vmm-turn { display: none; stroke: #ffae4e; stroke-width: 2; }
+.vmm-turn[data-rank] { display: inline; }
+.vmm-turn[data-rank="2"], .vmm-mark[data-rank="2"] { opacity: .5; }
+.vmm-gates { stroke: #fff6e8; stroke-opacity: .55; stroke-width: 1; }
+.vmm-finish { stroke: #8eefff; stroke-width: 1.8; }
+.vmm-ring { stroke: #fff6e8; stroke-opacity: .32; stroke-width: .8; transition: stroke .18s, stroke-opacity .18s; }
+.vmm-progress { stroke: #8eefff; stroke-opacity: .8; stroke-width: 1.2; stroke-linecap: butt; }
+.vmm-north { stroke: #fff6e8; stroke-opacity: .45; stroke-width: 1; }
+.vmm-tether { display: none; stroke: #ff9a66; stroke-width: 1.5; stroke-dasharray: 1.4 2.4; }
+.vmm-mark { stroke: #ffae4e; stroke-width: 1.5; }
+.vmm-mark[data-idle] { display: none; }
+.vmm-bar { stroke: #8eefff; stroke-width: 2.1; }
+.vmm-halo { fill: #8eefff; fill-opacity: .14; animation: vmm-pulse 1.8s ease-in-out infinite; }
+.vmm-tip { display: none; fill: #8eefff; stroke: #04151b; stroke-width: .7; paint-order: stroke; }
+.vmm-gate[data-edge] .vmm-bar, .vmm-gate[data-edge] .vmm-halo { display: none; }
+.vmm-gate[data-edge] .vmm-tip { display: inline; }
+.vmm-craft { fill: #fff9eb; stroke: #04151b; stroke-width: 1; paint-order: stroke; }
+.vmm-count {
+  fill: #fff6e8;
+  fill-opacity: .9;
+  stroke: #04151b;
+  stroke-opacity: .7;
+  stroke-width: 2.2;
+  paint-order: stroke;
+  font: italic 700 9.5px Exo, 'Segoe UI', sans-serif;
+  letter-spacing: .06em;
+}
+.vmm-radar[data-off] .vmm-ring { stroke: #ff724b; stroke-opacity: .75; }
+.vmm-radar[data-off] .vmm-tether { display: inline; }
+.vmm-radar[data-off] .vmm-ahead { stroke-opacity: .5; }
+.vmm-radar[data-done] .vmm-gate, .vmm-radar[data-done] .vmm-mark { display: none; }
+@keyframes vmm-pulse { 50% { fill-opacity: .32; } }
+@media (prefers-reduced-motion: reduce) { .vmm-halo { animation: none; } }
+
+.vmm-preview {
+  display: block;
+  width: 100%;
+  max-width: 170px;
+  height: auto;
+  overflow: visible;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.vmm-preview .vmm-casing { stroke: #031117; stroke-opacity: .42; stroke-width: 3.8; }
+.vmm-line { stroke-width: 1.7; }
+.vmm-dots { stroke: #fff6e8; stroke-opacity: .42; stroke-width: 1.2; }
+.vmm-start { fill: #ffae4e; stroke: #04151b; stroke-width: .9; paint-order: stroke; }

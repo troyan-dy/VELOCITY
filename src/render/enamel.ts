@@ -1,6 +1,49 @@
 import * as T from 'three'
+import { applyAtmosphere, palette, toneNames } from './atmosphere.ts'
 import type { Paint } from './maps.ts'
 import { archLight, inSunlight } from './sunlight.ts'
+
+export type RGB = readonly [number, number, number]
+export type ToneName = typeof toneNames[number]
+
+// Light constants in the hull, nozzle and spray shaders were tuned under the
+// tide sunset. Each term is tied to the palette tone that emits it and moves
+// with that tone on the current course, in proportion to its own brightness.
+// Partial adaptation and a floor on every channel keep liveries legible.
+const luma: RGB = [.2126, .7152, .0722]
+const adapt = .68, keep = .12
+
+const tide = {
+  tone: {value: toneNames.map(() => new T.Vector3())},
+  mood: {value: new T.Vector4()},
+  sunDir: {value: new T.Vector3()},
+}
+applyAtmosphere(tide, 'tide')
+
+export function tideTone(name: ToneName): RGB {
+  const {x, y, z} = tide.tone.value[toneNames.indexOf(name)]
+  return [x, y, z]
+}
+
+const brightness = (c: RGB) => c[0]*luma[0] + c[1]*luma[1] + c[2]*luma[2]
+const weight = (base: RGB, ref: RGB) => Math.min(1, adapt*brightness(base)/Math.max(brightness(ref), .01))
+
+// CPU form of the expression emitted by lit(); the identity under tide.
+export function retone(base: RGB, now: RGB, ref: RGB): RGB {
+  const k = weight(base, ref)
+  const at = (i: 0 | 1 | 2) => Math.max(base[i] + (now[i] - ref[i])*k, base[i]*keep)
+  return [at(0), at(1), at(2)]
+}
+
+const glsl = (x: number) => Number.isInteger(x) ? x.toFixed(1) : String(x)
+const vec = (c: readonly number[]) => `vec3(${c.map(glsl).join(',')})`
+
+// GLSL for retone(base, NAME, tide). The weight folds to a literal, so each
+// term costs one subtract, multiply-add and max over the live uniform.
+export function lit(base: RGB, name: ToneName) {
+  const ref = tideTone(name)
+  return `max(${vec(base)}+(${name}-${vec(ref)})*${glsl(weight(base, ref))},${vec(base.map(b => b*keep))})`
+}
 
 export function hullMaterial(paint: Paint) {
   return new T.ShaderMaterial({
@@ -22,6 +65,7 @@ export function hullMaterial(paint: Paint) {
     fragmentShader: `
       ${inSunlight}
       ${archLight}
+      ${palette}
       uniform vec3 sunDir;
       uniform vec4 nozzles[2];
       uniform sampler2D noiseMap;
@@ -31,11 +75,11 @@ export function hullMaterial(paint: Paint) {
 
       vec3 environment(vec3 r) {
         float hot = pow(max(0.,dot(r,sunDir)),6.);
-        vec3 dusk = mix(vec3(.44,.263,.338),vec3(1.,.452,.378),hot);
-        vec3 water = vec3(.036,.16,.194)+hot*vec3(.39,.149,.063);
+        vec3 dusk = mix(${lit([.44,.263,.338],'SKY_LOW')},${lit([1,.452,.378],'SKY_HOT')},hot);
+        vec3 water = ${lit([.036,.16,.194],'WATER_CREST')}+hot*${lit([.39,.149,.063],'SPARKLE')};
         vec3 horizon = mix(water,dusk,smoothstep(-.23,.245,r.y));
         horizon *= 1.-.53*smoothstep(.22,.96,r.y);
-        horizon += vec3(.167,.074,.021)*exp(-17.*abs(r.y-.033));
+        horizon += ${lit([.167,.074,.021],'HAZE_HOT')}*exp(-17.*abs(r.y-.033));
         return horizon;
       }
 
@@ -65,18 +109,18 @@ export function hullMaterial(paint: Paint) {
         float sky = smoothstep(-.26,.825,n.y);
         float facing = smoothstep(-.247,.737,dot(n,sunDir));
         float ground = 1.-smoothstep(-.87,.19,n.y);
-        vec3 ambient = mix(vec3(.319,.319,.366),vec3(.846,.741,.739),sky);
-        ambient += vec3(.046,.138,.18)*ground;
-        vec3 bounce = vec3(.189,.066,.038)*(1.-smoothstep(.0,.57,abs(n.y)))*facing;
+        vec3 ambient = mix(${lit([.319,.319,.366],'AIR_COOL')},${lit([.846,.741,.739],'HAZE')},sky);
+        ambient += ${lit([.046,.138,.18],'WATER_CREST')}*ground;
+        vec3 bounce = ${lit([.189,.066,.038],'HAZE_HOT')}*(1.-smoothstep(.0,.57,abs(n.y)))*facing;
         float exposure = exposureAt(world);
-        vec3 light = ambient*mix(vec3(.864,.917,1.036),vec3(1.),exposure)
-                   + (vec3(.517,.308,.187)*cosine + bounce)*(.13+.87*exposure);
+        vec3 light = ambient*mix(${lit([.864,.917,1.036],'SHADE')},vec3(1.),exposure)
+                   + (${lit([.517,.308,.187],'SUN_RIM')}*cosine + bounce)*(.13+.87*exposure);
         float clear = 1.-roughness;
         float sunWide = pow(sun,8.+clear*12.);
         float sunSpot = pow(sun,68.+clear*122.);
         float sunCore = pow(sun,291.+clear*305.);
-        vec3 highlight = vec3(1.,.437,.181)*sunWide*.24 + vec3(1.,.673,.372)*sunSpot*.78
-                       + vec3(1.,.868,.629)*sunCore*1.76;
+        vec3 highlight = ${lit([1,.437,.181],'SKY_HOT')}*sunWide*.24 + ${lit([1,.673,.372],'SUN_RIM')}*sunSpot*.78
+                       + ${lit([1,.868,.629],'SUN_CORE')}*sunCore*1.76;
         highlight *= .087+.913*exposure;
         vec3 col = coat.rgb*light;
         float reflectance = (.055+.413*fresnel)*clear;

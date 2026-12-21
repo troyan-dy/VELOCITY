@@ -2,6 +2,24 @@ import * as T from 'three'
 import { clamp, mix, random } from '../course.ts'
 import type { AirframeState, Pose } from '../skimmer.ts'
 import type { Paint } from './maps.ts'
+import { lit } from './enamel.ts'
+import { palette } from './atmosphere.ts'
+
+// Project travel onto the hull's right axis. The leading side throws a
+// heavier sheet of spray. History already accounts for the turning arc.
+export const carryLimit = 1.2
+export const carryRate = .42
+export function sideslipCarry(slip: number, speed: number, bank: number, boost: number, brake: number) {
+  const across = -Math.sin(slip)*speed
+  const push = across*(1+.35*brake+.25*boost)*(1+.5*Math.min(1, 2*Math.abs(bank)))
+  return carryLimit*push/(Math.abs(push)+9)
+}
+// Drag spends the carry as the water ages; the wingtip sources stay put.
+export const sway = (carry: number, age: number) => carry*(1-Math.exp(-carryRate*age))
+const swayGlsl = `
+  uniform float carry;
+  float sway(float age) { return carry*(1.-exp(-${carryRate}*age)); }
+`
 
 function spray(paint: Paint) {
   const geo = new T.BufferGeometry(), rng = random(734)
@@ -21,11 +39,13 @@ function spray(paint: Paint) {
     ...paint,
     trail: {value: Array.from({length: 17},() => new T.Vector4())},
     travel: {value:0}, flow: {value:0}, bank:{value:0}, thrust:{value:0},
-    pixels:{value:720},
+    pixels:{value:720}, carry:{value:0},
   }
   const mat = new T.ShaderMaterial({
     transparent:true, depthWrite:false, uniforms,
     vertexShader: `
+      ${palette}
+      ${swayGlsl}
       uniform vec4 trail[17];
       uniform float travel, flow, thrust, pixels, bank;
       attribute vec4 seed;
@@ -44,8 +64,11 @@ function spray(paint: Paint) {
         float throwOut = (1.26+.437*age + spread*1.93+.14*thrust) * side;
         float lift = .213 + (.095+.092*age) * (position.z*1.66+.64);
         lift += .055*clump + .29*pow(seed.w,6.)*smoothstep(.08,.26,t);
-        lift += .39*max(0.,bank*side);
-        vec3 p = vec3(row.x+throwOut*row.z, max(.055,lift), row.y+throwOut*row.w);
+        // The leading sheet of a slide stands taller and denser.
+        float lead = side*carry;
+        lift += .39*max(0.,bank*side) + .16*max(0.,lead)*smoothstep(.0,.2,t);
+        float reach = throwOut + sway(age);
+        vec3 p = vec3(row.x+reach*row.z, max(.055,lift), row.y+reach*row.w);
         vec4 eye = viewMatrix*vec4(p,1.);
         gl_Position = projectionMatrix*eye;
         float size = (.016 + seed.z*.031 + .317*wash*wash) * (1.+.325*age);
@@ -53,8 +76,8 @@ function spray(paint: Paint) {
         float density = (.39+.409*seed.w) * (1.-wash*.861) * (.65+.55*clump);
         density *= smoothstep(.0,.105,t) * (1.-smoothstep(.58,.98,t)) * flow;
         density *= 1.-.57*abs(position.y);
-        density *= 1.+.67*bank*side;
-        mist = vec4(mix(vec3(.767,.657,.683),vec3(1.,.875,.852),.612+seed.z*.388), density);
+        density *= (1.+.67*bank*side)*(1.+.3*lead);
+        mist = vec4(mix(${lit([.767,.657,.683],'MIST_COOL')},${lit([1,.875,.852],'MIST_HOT')},.612+seed.z*.388), density);
         skew = side*(1.+wash);
       }
     `,
@@ -83,6 +106,7 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
     uniforms: {...foam.uniforms, flank:{value:side}},
     side: T.DoubleSide, forceSinglePass: true, transparent:true, depthWrite:false,
     vertexShader: `
+      ${swayGlsl}
       uniform vec4 trail[17];
       uniform float flank, thrust, clock;
       varying vec2 coord;
@@ -91,7 +115,7 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
         float across = uv.x*2.-1.;
         vec4 row = trail[int(age*2.+.5)];
         float reach = 1.26+.437*age+.14*thrust+across*(.34+.227*age);
-        vec2 p = row.xy+row.zw*(flank*reach);
+        vec2 p = row.xy+row.zw*(flank*reach+sway(age));
         coord = vec2(across,age);
         float rise = .083*sin(dot(p,vec2(.24,.33))+1.31*clock)
                    + .067*sin(dot(p,vec2(-.35,.17))-1.15*clock)
@@ -100,7 +124,8 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
       }
     `,
     fragmentShader: `
-      uniform float travel, flow, flank;
+      ${palette}
+      uniform float travel, flow, flank, carry;
       uniform sampler2D noiseMap;
       varying vec2 coord;
       void main() {
@@ -112,9 +137,9 @@ function froth(foam: ReturnType<typeof spray>, side: number) {
         float width = max(0.,1.-x*x);
         float foam = smoothstep(.16,.86,.63*patchiness.r+.24*grain.r+.13*grain.g);
         float broken = smoothstep(.203,.734,patchiness.g+.14*grain.a);
-        float mass = (.18+.54*foam+.204*broken)*width*width*flow;
+        float mass = (.18+.54*foam+.204*broken)*width*width*flow*(1.+.25*flank*carry);
         float life = smoothstep(.16,2.4,age)*(1.-smoothstep(4.79,7.92,age));
-        vec3 col = mix(vec3(.724,.663,.679),vec3(1.,.836,.801),.44+.56*foam);
+        vec3 col = mix(${lit([.724,.663,.679],'MIST_COOL')},${lit([1,.836,.801],'MIST_HOT')},.44+.56*foam);
         gl_FragColor = vec4(col,mass*life*.73);
       }
     `,
@@ -158,6 +183,7 @@ export class Wake {
     u.travel.value = flight.travel
     u.pixels.value = pixels
     u.bank.value = flight.bank
+    u.carry.value = sideslipCarry(flight.slip, flight.speed, flight.bank, flight.boost, flight.brake)
     points.geometry.setDrawRange(0, Math.round(count*quality))
     for (let i = 0; i <= 16; ++i) {
       const p = sample(i*.5), sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)

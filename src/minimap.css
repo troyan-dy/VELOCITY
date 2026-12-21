@@ -7,7 +7,7 @@
   bottom: 3.3vh;
   width: clamp(140px, 19.5vh, 224px);
   height: auto;
-  aspect-ratio: 1;
+  aspect-ratio: 120 / 132;
   overflow: visible;
   pointer-events: none;
   stroke-linecap: round;
@@ -35,10 +35,10 @@
 .vmm-craft { fill: #fff9eb; stroke: #04151b; stroke-width: 1; paint-order: stroke; }
 .vmm-count {
   fill: #fff6e8;
-  fill-opacity: .9;
+  fill-opacity: .95;
   stroke: #04151b;
-  stroke-opacity: .7;
-  stroke-width: 2.2;
+  stroke-opacity: .85;
+  stroke-width: 2.6;
   paint-order: stroke;
   font: italic 700 9.5px Exo, 'Segoe UI', sans-serif;
   letter-spacing: .06em;

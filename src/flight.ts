@@ -1,5 +1,7 @@
-import { angle, at, bearing, clamp, collision, gates, locate, mix, plane } from './course.ts'
-import type { Collision } from './course.ts'
+import { angle, bearing, clamp, courses, mix, plane } from './course.ts'
+import type { Collision, Course } from './course.ts'
+import { gliders } from './gliders.ts'
+import type { Glider } from './gliders.ts'
 import { interpolate, Skimmer, step, swell } from './skimmer.ts'
 import type { AirframeState, Input } from './skimmer.ts'
 
@@ -7,6 +9,8 @@ export { step, cruise, topSpeed } from './skimmer.ts'
 export type { Input, Pose } from './skimmer.ts'
 export { gliders } from './gliders.ts'
 export type { Glider, GliderId } from './gliders.ts'
+export { courses } from './course.ts'
+export type { Course } from './course.ts'
 export const penalty = 2
 export type Phase = 'ready' | 'flying' | 'paused' | 'finished'
 export type Cue = 'gate' | 'center' | 'miss' | 'impact' | 'graze' | 'return' | 'finish'
@@ -40,6 +44,13 @@ export class Flight extends Skimmer {
   private atFlag: AirframeState | null = null
   private deceleration = 0
   private coastTicks = 0
+  // Every race rule reads gates, chart and rocks from this course.
+  readonly track: Course
+
+  constructor(glider: Glider = gliders[0], track: Course = courses[0]) {
+    super(glider)
+    this.track = track
+  }
 
   get total() { return this.time + this.misses * penalty }
   get afterFlag() { return this.coastTicks*step }
@@ -80,8 +91,8 @@ export class Flight extends Skimmer {
 
   start() {
     const eventHandler = this.onCue
-    // A fresh run keeps the glider chosen before the race.
-    Object.assign(this, new Flight(this.glider))
+    // A fresh run keeps the glider and course chosen before the race.
+    Object.assign(this, new Flight(this.glider, this.track))
     this.onCue = eventHandler
     this.phase = 'flying'
     this.history.push(this.pose)
@@ -103,6 +114,7 @@ export class Flight extends Skimmer {
   }
 
   private relaunch() {
+    const { gates, at } = this.track
     const g = gates[this.next]
     const last = this.next ? gates[this.next-1].s+2 : 0
     const station = clamp(this.s-9,last,g.s-86)
@@ -153,6 +165,7 @@ export class Flight extends Skimmer {
   }
 
   private crossing(oldX: number, oldZ: number) {
+    const { gates, collision } = this.track
     const g = gates[this.next]
     const a = plane(g,oldX,oldZ), b = plane(g,this.x,this.z)
     // Signed distances detect crossings even if both endpoints are outside
@@ -212,10 +225,10 @@ export class Flight extends Skimmer {
     }
     this.move(input,burn)
     this.crossing(oldX,oldZ)
-    const position = locate(this.x,this.z,this.s)
+    const position = this.track.locate(this.x,this.z,this.s)
     this.s = position.s
     this.side = position.side
-    const hit = collision(this.x,this.z,this.yaw,this.bank,this.height)
+    const hit = this.track.collision(this.x,this.z,this.yaw,this.bank,this.height)
     if (this.phase === 'flying' && hit) this.resolveContact(hit)
     this.history.push(this.pose)
     if (this.history.length>150) this.history.shift()

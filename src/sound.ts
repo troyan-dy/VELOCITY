@@ -1,5 +1,6 @@
 import { clamp, random } from './course.ts'
 import type { Cue, Flight } from './flight.ts'
+import { gliders } from './gliders.ts'
 
 interface Rotor {
   side: number
@@ -122,18 +123,22 @@ export class Mixer {
     const flying=f.phase==='flying'
     const tail=f.coasting ? f.sample(1) : null
     const state=tail??f
-    const flow=flying||tail ? clamp(state.speed/133) : 0
+    // Each hull reaches full slipstream at its own top speed. Heavier rotors
+    // run a little lower in pitch, lighter ones a little higher.
+    const glider=f.glider
+    const flow=flying||tail ? clamp(state.speed/glider.topSpeed) : 0
+    const voice=(gliders[0].mass/glider.mass)**.25
     const bank=Math.abs(state.bank)
     const gust=.06*Math.sin(state.time*2.39)+.041*Math.sin(state.time*7.7+.61)+.057*Math.sin(state.time*.79)
     for(const r of this.rotors) {
       const load=tail ? (r.side<0 ? tail.left : tail.right)*flow : flying ? f.thrust(r.side) : 0
       const flutter=Math.sin(state.time*5.16+r.side*2.)*.71+Math.sin(state.time*1.713)*.83
-      const fundamental=30+64*state.rpm+load*5+flutter
+      const fundamental=(30+64*state.rpm+load*5+flutter)*voice
       r.main.frequency.setTargetAtTime(fundamental,t,.073)
-      r.compressor.frequency.setTargetAtTime(190+state.rpm*694+load*57+12*r.side+flutter*3,t,.122)
+      r.compressor.frequency.setTargetAtTime((190+state.rpm*694+load*57+12*r.side+flutter*3)*voice,t,.122)
       r.tone.gain.setTargetAtTime((flying ? .017 : .017*flow)+.053*load,t,.062)
       r.blade.gain.setTargetAtTime(load*(.012+.006*state.boost),t,.072)
-      r.pipe.frequency.setTargetAtTime(116+state.rpm*173+load*137+r.side*21,t,.035)
+      r.pipe.frequency.setTargetAtTime((116+state.rpm*173+load*137+r.side*21)*voice,t,.035)
       r.pressure.gain.setTargetAtTime(load*(.199+gust*.49),t,.058)
     }
     this.air.gain.setTargetAtTime(flow*(.168+gust*.34+bank*.132),t,.083)

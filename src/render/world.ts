@@ -1,32 +1,86 @@
 import * as T from 'three'
-import { clamp, gates, smooth } from '../course.ts'
+import { clamp, courses, smooth } from '../course.ts'
+import type { Course } from '../course.ts'
 import type { Flight } from '../flight.ts'
+import { applyAtmosphere, clearColor } from './atmosphere.ts'
 import { Airframe } from './hull.ts'
-import { makeMist, makeSurf } from './coast.ts'
+import { makeMist, makeSurf, mistGeometry, surfGeometry } from './coast.ts'
 import { paint } from './maps.ts'
+import type { Paint } from './maps.ts'
 import { Ocean } from './ocean.ts'
 import { Lens } from './lens.ts'
 import { Impact } from './impact.ts'
 import { Propulsion } from './propulsion.ts'
 import { makeRings } from './rings.ts'
 import { cloudField, makeSky } from './sky.ts'
-import { makeStones } from './stone.ts'
+import { makeStones, stoneMaterial, stoneSectors } from './stone.ts'
 import { castShadows } from './sunlight.ts'
+import type { AirframeId } from './variants.ts'
 import { Wake } from './wake.ts'
+
+// Replaces a buffer in place, keeping the mesh, its material and its layers.
+function swap(mesh: T.Mesh, geometry: T.BufferGeometry) {
+  mesh.geometry.dispose()
+  mesh.geometry = geometry
+}
+
+// Everything that depends on the chart. Materials and uniform objects persist
+// across courses; only chart buffers are rebuilt, and old ones are disposed.
+export class Stage {
+  readonly rings: ReturnType<typeof makeRings>
+  readonly stones: T.Group
+  readonly mist: T.Mesh
+  readonly surf: T.Mesh
+  private paint: Paint
+  private rock: T.ShaderMaterial
+  private current: Course
+
+  constructor(paint: Paint, course: Course = courses[0]) {
+    this.paint = paint
+    this.current = course
+    this.rock = stoneMaterial(paint)
+    this.stones = makeStones(paint, course.slabs, this.rock)
+    this.mist = makeMist(paint, course.slabs)
+    this.surf = makeSurf(paint, course.slabs)
+    this.rings = makeRings(paint, course)
+    applyAtmosphere(paint, course.id)
+  }
+
+  get course() {
+    return this.current
+  }
+
+  // Returns false when the chart is already on stage.
+  select(course: Course) {
+    if (course.id === this.current.id) return false
+    this.current = course
+    for (const sector of this.stones.children as T.Mesh[]) sector.geometry.dispose()
+    this.stones.clear()
+    for (const geometry of stoneSectors(course.slabs)) this.stones.add(new T.Mesh(geometry, this.rock))
+    swap(this.mist, mistGeometry(course.slabs))
+    swap(this.surf, surfGeometry(course.slabs))
+    this.rings.build(course)
+    applyAtmosphere(this.paint, course.id)
+    return true
+  }
+}
 
 export class World {
   private renderer: T.WebGLRenderer
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(58,2,.095,2100)
   private materials = paint()
-  private ship = new Airframe(this.materials)
+  private stage = new Stage(this.materials)
+  // At most one hull per airframe. Switching back reuses its buffers.
+  private hulls = new Map<AirframeId,Airframe>()
+  private ship: Airframe
   private engines = new Propulsion(this.materials)
   private wake = new Wake(this.materials)
   private ocean = new Ocean(this.materials)
   private lens = new Lens(this.materials)
   private impact = new Impact()
-  private rings = makeRings(this.materials)
-  private stones = makeStones(this.materials)
+  private clouds: T.WebGLRenderTarget|null = null
+  private shadow: T.WebGLRenderTarget|null = null
   private height = 0
   private quality = 1
   private slow = 0
@@ -36,31 +90,107 @@ export class World {
     this.renderer = new T.WebGLRenderer({
       canvas, antialias:false, alpha:false, powerPreference:'high-performance',
     })
-    this.renderer.setClearColor(0xe88781)
-    this.rebuildSky()
-    this.scene.add(makeSky(this.materials),this.rings.group,makeMist(this.materials))
+    this.renderer.setClearColor(clearColor(this.stage.course.id))
+    this.ship = this.hull('vector')
     this.ship.add(this.engines.metal,this.engines.fire)
+    const {stones,rings,mist,surf} = this.stage
+    this.scene.add(stones,makeSky(this.materials),rings.group,mist,this.ship)
     // The sea reflects the scenery and the solid airframe. Spray and
     // luminous exhaust have their own treatment at the surface.
-    for (const part of [this.ship,this.wake.group,this.ocean.mesh,makeSurf(this.materials),this.impact.mesh]) {
+    for (const part of [this.wake.group,this.ocean.mesh,surf,this.impact.mesh]) {
       part.traverse(child => child.layers.set(1))
       this.scene.add(part)
     }
-    this.ship.traverse(child=>child.layers.enable(0))
+    this.engines.metal.traverse(child => {
+      child.layers.set(1)
+      child.layers.enable(0)
+    })
     this.engines.fire.traverse(child=>child.layers.set(1))
     this.camera.layers.enable(1)
+    canvas.addEventListener('webglcontextlost', () => this.releaseBuffers())
+    this.rebuildSky()
     this.resize()
+  }
+
+  get course() {
+    return this.stage.course
+  }
+
+  get glider(): AirframeId {
+    return this.ship.variant
+  }
+
+  // Shows a course and a glider immediately, for a menu preview or a race,
+  // on the same context. Repeated ids keep everything as it is.
+  select(track: Course, gliderId: AirframeId) {
+    const ship = this.hull(gliderId)
+    if (ship !== this.ship) {
+      // The shared engines move with the active hull and are never disposed.
+      ship.add(this.engines.metal,this.engines.fire)
+      ship.position.copy(this.ship.position)
+      ship.quaternion.copy(this.ship.quaternion)
+      this.scene.remove(this.ship)
+      this.scene.add(ship)
+      this.ship = ship
+    }
+    if (this.stage.select(track)) {
+      this.renderer.setClearColor(clearColor(track.id))
+      this.relight()
+    }
+  }
+
+  private hull(id: AirframeId) {
+    let ship = this.hulls.get(id)
+    if (!ship) {
+      ship = new Airframe(this.materials,id)
+      ship.traverse(child => {
+        child.layers.set(1)
+        child.layers.enable(0)
+      })
+      this.hulls.set(id,ship)
+    }
+    return ship
+  }
+
+  // Three installs disposal listeners on each buffer in the current GL
+  // context. Detach them while it is lost, before Three restores a new
+  // context. Otherwise switching charts later tries to delete stale handles.
+  // CPU data survives dispose(), so neither the race nor the scene is reset.
+  private releaseBuffers() {
+    const resources = new Set<T.BufferGeometry | T.Material>()
+    const collect = (obj: T.Object3D) => {
+      if (!(obj instanceof T.Mesh || obj instanceof T.Points)) return
+      resources.add(obj.geometry)
+      if (Array.isArray(obj.material)) obj.material.forEach(m => resources.add(m))
+      else resources.add(obj.material)
+    }
+    this.scene.traverse(collect)
+    for (const hull of this.hulls.values()) hull.traverse(collect)
+    for (const resource of resources) resource.dispose()
+    this.clouds?.dispose()
+    this.clouds = null
+    this.shadow?.dispose()
+    this.shadow = null
+    this.materials.noiseMap.value.dispose()
+    this.ocean.releaseBuffers()
+    this.lens.releaseBuffers()
   }
 
   // A restored WebGL context has no pixels in its offscreen render targets.
   // Recreate just the two static passes without touching the ongoing race.
   rebuildSky() {
     const paint = this.materials
-    paint.clouds.value?.dispose()
-    paint.sunDepth.value?.dispose()
-    paint.clouds.value = cloudField(this.renderer,paint.noiseMap.value)
-    castShadows(this.renderer,this.stones,paint)
-    this.scene.add(this.stones)
+    this.clouds?.dispose()
+    this.clouds = cloudField(this.renderer,paint.noiseMap.value)
+    paint.clouds.value = this.clouds.texture
+    this.relight()
+  }
+
+  // One depth pass per chart and sun. The previous target is released.
+  private relight() {
+    // The target owns its depth attachment, so dispose the target once.
+    this.shadow?.dispose()
+    this.shadow = castShadows(this.renderer,this.stage.stones,this.materials)
   }
 
   resize() {
@@ -90,10 +220,11 @@ export class World {
   get stats() {
     const gl = this.renderer.getContext()
     const debug = gl.getExtension('WEBGL_debug_renderer_info')
+    const memory = this.renderer.info.memory
     return {
       gpu: debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
       size: [gl.drawingBufferWidth,gl.drawingBufferHeight], quality: this.quality,
-      drawCalls: this.lens.draws,
+      drawCalls: this.lens.draws, geometries: memory.geometries, textures: memory.textures,
     }
   }
 
@@ -112,7 +243,8 @@ export class World {
       f.left = .186+.015*Math.sin(idleTime*2.624)
       f.right = .186+.015*Math.sin(idleTime*2.577+.565)
     }
-    this.rings.update(flight.next,f.time)
+    this.stage.rings.update(flight.next,f.time)
+    const gates = this.stage.course.gates
     let nearest = gates[Math.min(gates.length-1,flight.next)]
     const last = gates[flight.next-1]
     if (last && Math.hypot(last.x-f.x,last.z-f.z)<Math.hypot(nearest.x-f.x,nearest.z-f.z))

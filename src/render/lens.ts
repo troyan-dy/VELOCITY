@@ -152,6 +152,12 @@ export class Lens {
     this.triangle.frustumCulled = false
   }
 
+  releaseBuffers() {
+    this.triangle.geometry.dispose()
+    for (const pass of [this.bright, this.blurX, this.blurY, this.composite]) pass.dispose()
+    for (const target of [this.frame, this.horizontal, this.vertical, this.luminance]) target.dispose()
+  }
+
   resize(width:number,height:number,quality:number) {
     const w=Math.ceil(width*quality/3), h=Math.ceil(height*quality/3)
     const samples = quality>.74 ? 4 : 0

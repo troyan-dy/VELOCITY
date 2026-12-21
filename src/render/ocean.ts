@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { makeSea } from './maps.ts'
 import type { Paint } from './maps.ts'
+import { palette } from './atmosphere.ts'
 import { inSunlight } from './sunlight.ts'
 
 // Concentric rows put most triangles inside the first hundred metres.
@@ -27,7 +28,7 @@ export class Ocean {
   })
   private focus = new T.Vector3()
   private hull = new T.Vector4()
-  mesh: T.Mesh
+  mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>
 
   constructor(paint: Paint) {
     const waves = makeSea()
@@ -57,6 +58,7 @@ export class Ocean {
       `,
       fragmentShader: `
         ${inSunlight}
+        ${palette}
         uniform sampler2D reflection, waves, noiseMap;
         uniform mat4 mirrorVP;
         uniform vec3 sunDir;
@@ -106,19 +108,20 @@ export class Ocean {
           vec2 footprint = fwidth(uv)*vec2(textureSize(reflection,0));
           float lod = clamp(.51*log2(1.+max(footprint.x,footprint.y)),.52,2.38);
           vec3 refl = textureLod(reflection,uv,lod).rgb;
-          float sky = smoothstep(.18,.75,refl.r);
+          // SKY_KEY weights the reflected channels that identify open sky.
+          float sky = smoothstep(.18,.75,dot(refl,SKY_KEY));
           float crest = clamp(.44 + wave.z*.85 + n.z*1.95,0.,1.);
-          vec3 depth = mix(vec3(.004,.068,.087),vec3(.017,.291,.312),crest);
+          vec3 depth = mix(WATER_DEEP,WATER_CREST,crest);
           depth *= .94+.06*sky;
           float fresnel = clamp(.011 + grazing*.878 + dot(n.xz,dir.xz)*.48,.013,.98);
-          vec3 surf = mix(depth, refl * vec3(.756,.776,.851),fresnel);
-          surf += vec3(.0,.086,.093) * smoothstep(.63,.96,crest) * (1.-angle);
-          surf += vec3(.0,.064,.067)*(1.-sky)*(1.-angle);
+          vec3 surf = mix(depth, refl * REFL_TINT,fresnel);
+          surf += vec3(.0,.086,.093)*SEA_LIFT * smoothstep(.63,.96,crest) * (1.-angle);
+          surf += vec3(.0,.064,.067)*SEA_LIFT*(1.-sky)*(1.-angle);
 
           // Amber lines from the actual reflected spans. Preserve the hot core
           // when a single broken strip is narrower than a screen pixel.
           float gold = smoothstep(.65,.968,refl.r) * smoothstep(.576,.86,refl.g)
-                     * smoothstep(.087,.3,refl.r-refl.b);
+                     * smoothstep(.087,.3,refl.r-refl.b-mood.y);
           surf += vec3(1.29,.403,.063)*gold;
           surf += vec3(.271,.105,.032) * smoothstep(.62,.945,refl.r) * max(0.,refl.r-refl.g) * (.2+grazing);
           // A path of glints from individual facets, broadening towards the eye.
@@ -126,10 +129,10 @@ export class Ocean {
           float spark = max(0.,dot(n,halfV));
           float glint = pow(spark, 880.)*1.48 + pow(spark, 173.)*.36;
           float haze = pow(max(dot(mirrorRay, sunDir),0.),65.);
-          float visibility = smoothstep(.31,.73,refl.r)*(.046+.954*exposure);
-          surf += vec3(1.28,.431,.085)*(glint + haze*.166) * visibility;
-          surf += vec3(.98,.56,.206) * pow(spark,1920.) * 1.77 * visibility;
-          surf += vec3(.073,.021,.012) * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
+          float visibility = smoothstep(.31,.73,dot(refl,SKY_KEY))*(.046+.954*exposure);
+          surf += SPARKLE*(glint + haze*.166) * visibility;
+          surf += SPARKLE_CORE * pow(spark,1920.) * 1.77 * visibility;
+          surf += vec3(.073,.021,.012)*GLOW * pow(max(dot(mirrorRay,sunDir),0.),15.)*sky;
           // Short capillaries run across the swell. Their glints catch the
           // sun on tiny intermittent facets, even forward of the long path.
           mat2 shear = mat2(.871,.491,-.491,.871);
@@ -140,14 +143,14 @@ export class Ocean {
           float tip = smoothstep(.612,.897,fleck+.61*n.z);
           float lit = pow(max(dot(normalize(dir.xz),normalize(sunDir.xz)),.0),96.);
           float trail = smoothstep(.536,.842, fleck-.875*n.z)*lit;
-          surf += vec3(.0,.14,.15)*tip*nearWater;
-          surf += vec3(1.743,.487,.084)*trail*nearWater*(.335+visibility)*exposure;
-          surf += vec3(.143,.032,.012)*haze*smoothstep(.71,.91,surface.r+fleck*.31);
-          surf *= mix(vec3(.728,.804,.946),vec3(1.),mix(exposure,1.,gold));
+          surf += vec3(.0,.14,.15)*SEA_LIFT*tip*nearWater;
+          surf += TRAIL*trail*nearWater*(.335+visibility)*exposure;
+          surf += vec3(.143,.032,.012)*GLOW*haze*smoothstep(.71,.91,surface.r+fleck*.31);
+          surf *= mix(SEA_SHADE,vec3(1.),mix(exposure,1.,gold));
           float glancing = smoothstep(14.,74.,dist)*(1.-gold);
-          surf = mix(surf,vec3(.504,.386,.421),glancing*.39);
+          surf = mix(surf,SEA_GLANCE,glancing*.39);
           float farFog = smoothstep(76.,740.,dist);
-          surf = mix(surf,vec3(.898,.531,.512),farFog*.91);
+          surf = mix(surf,SEA_FOG,farFog*.91);
           if (dist<17.) {
             float light = exhaust(ray,nozzles[0])+exhaust(ray,nozzles[1]);
             surf += vec3(.002,.49,.695)*light*(1.-smoothstep(11.,17.,dist));
@@ -177,6 +180,11 @@ export class Ocean {
       `,
     }))
     this.mesh.frustumCulled = false
+  }
+
+  releaseBuffers() {
+    this.mesh.material.uniforms.waves.value.dispose()
+    this.target.dispose()
   }
 
   resize(width: number, height: number, scale: number) {

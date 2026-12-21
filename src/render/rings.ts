@@ -1,8 +1,11 @@
 import * as T from 'three'
 import { finish, gates } from '../course.ts'
+import type { Course } from '../course.ts'
 import type { Paint } from './maps.ts'
 
-export function makeRings(paint: Paint) {
+type Track = Pick<Course, 'gates' | 'finish'>
+
+export function makeRings(paint: Paint, course: Track = { gates, finish }) {
   const group = new T.Group()
   const targetGate = {value:0}, crossing = {value:-2}
   const geo = new T.PlaneGeometry(1, 1, 144, 1)
@@ -36,6 +39,7 @@ export function makeRings(paint: Paint) {
       `,
       fragmentShader: `
         uniform bool checker;
+        uniform vec4 mood;
         uniform float clock, crossing;
         uniform sampler2D noiseMap;
         varying vec2 st;
@@ -62,7 +66,8 @@ export function makeRings(paint: Paint) {
             fade *= max(.53,1.-.094*rank);
             power *= .772;
           }
-          vec3 beam = vec3(1.,1.,.724);
+          // Daylight needs a warm core against bright cloud and silver water.
+          vec3 beam = mix(vec3(1.,1.,.724),vec3(1.,.40,.035),mood.z);
           vec3 color = vec3(1.,.361,.01);
           if(checker){
             float blocks = step(.5, fract(st.x * 36.));
@@ -73,23 +78,35 @@ export function makeRings(paint: Paint) {
                     * power * visibility;
           glow += vec3(.54,.229,.033)*smoothstep(.561,.89,field)*foot*exp(-d*11.);
           float alpha = core * (.43+.57*visibility);
-          gl_FragColor = vec4((glow*(1.-core*.76)+beam*alpha)*fade, alpha*fade);
+          float rim = mood.z*(1.-smoothstep(w+aa*.35,w+.012+aa,d));
+          float filament = (1.-smoothstep(.002,.006+aa,d)) * mood.z;
+          if (!checker) beam += vec3(.1,.475,.25)*filament;
+          vec3 light = glow*(1.-core*.76)*(1.-mood.z*.40) + beam*alpha;
+          gl_FragColor = vec4(light*fade, (alpha + (1.-alpha)*rim*.74)*fade);
         }
       `,
     })
   }
   const main = material(false), last = material(true)
-  for (const [index,g] of gates.entries()) {
-    const isFinish = g.s === finish
-    const span = geo.clone()
-    span.setAttribute('gateIndex',new T.BufferAttribute(new Float32Array(pos.count).fill(index),1))
-    for (const offset of isFinish ? [-4, 0, 4] : [0]) {
-      const ring = new T.Mesh(span, isFinish && !offset ? last : main)
-      ring.position.set(g.x + Math.sin(g.yaw) * offset, 0, g.z - Math.cos(g.yaw) * offset)
-      ring.rotation.y = -g.yaw
-      ring.scale.setScalar(g.radius - Math.abs(offset) * .32)
-      ring.renderOrder = 2
-      group.add(ring)
+  // Lays out the spans of one chart. Materials and the base arc persist;
+  // the replaced per-gate buffers are disposed.
+  function build(track: Track) {
+    for (const span of new Set(group.children.map(ring => (ring as T.Mesh).geometry))) span.dispose()
+    group.clear()
+    targetGate.value = 0
+    crossing.value = -2
+    for (const [index,g] of track.gates.entries()) {
+      const isFinish = g.s === track.finish
+      const span = geo.clone()
+      span.setAttribute('gateIndex',new T.BufferAttribute(new Float32Array(pos.count).fill(index),1))
+      for (const offset of isFinish ? [-4, 0, 4] : [0]) {
+        const ring = new T.Mesh(span, isFinish && !offset ? last : main)
+        ring.position.set(g.x + Math.sin(g.yaw) * offset, 0, g.z - Math.cos(g.yaw) * offset)
+        ring.rotation.y = -g.yaw
+        ring.scale.setScalar(g.radius - Math.abs(offset) * .32)
+        ring.renderOrder = 2
+        group.add(ring)
+      }
     }
   }
   function update(next: number, time: number) {
@@ -98,5 +115,6 @@ export function makeRings(paint: Paint) {
       targetGate.value = next
     }
   }
-  return {group,update}
+  build(course)
+  return {group,update,build}
 }

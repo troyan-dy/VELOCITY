@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp, random, smooth } from '../course.ts'
+import { applyAtmosphere, toneNames } from './atmosphere.ts'
 
 function texture(data: Uint8Array, size: number) {
   const map = new T.DataTexture(data, size, size, T.RGBAFormat)
@@ -79,9 +80,12 @@ export function makeSea() {
 }
 
 export function paint() {
-  return {
+  const uniforms = {
     noiseMap: {value: makeNoise()},
     sunDir: {value: new T.Vector3(0.337, 0.181, -1).normalize()},
+    // Course palette shared by every pass, see atmosphere.ts.
+    tone: {value: toneNames.map(() => new T.Vector3())},
+    mood: {value: new T.Vector4()},
     nozzles: {value:[new T.Vector4(),new T.Vector4()]},
     clouds: {value:null as T.Texture|null},
     sunDepth: {value:null as T.DepthTexture|null},
@@ -90,5 +94,7 @@ export function paint() {
     archRadius: {value:0},
     clock: {value: 0},
   }
+  applyAtmosphere(uniforms, 'tide')
+  return uniforms
 }
 export type Paint = ReturnType<typeof paint>

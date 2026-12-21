@@ -5,6 +5,8 @@ import type { AirframeState, Input } from './skimmer.ts'
 
 export { step, cruise, topSpeed } from './skimmer.ts'
 export type { Input, Pose } from './skimmer.ts'
+export { gliders } from './gliders.ts'
+export type { Glider, GliderId } from './gliders.ts'
 export const penalty = 2
 export type Phase = 'ready' | 'flying' | 'paused' | 'finished'
 export type Cue = 'gate' | 'center' | 'miss' | 'impact' | 'graze' | 'return' | 'finish'
@@ -78,7 +80,8 @@ export class Flight extends Skimmer {
 
   start() {
     const eventHandler = this.onCue
-    Object.assign(this, new Flight())
+    // A fresh run keeps the glider chosen before the race.
+    Object.assign(this, new Flight(this.glider))
     this.onCue = eventHandler
     this.phase = 'flying'
     this.history.push(this.pose)

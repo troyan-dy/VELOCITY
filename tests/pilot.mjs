@@ -10,7 +10,8 @@ function sight(state, index, threshold) {
   const direction = bearing(dx,dz)
   const remaining = Math.min(.195, distance/Math.max(1,state.speed)*.63)
   const slip = angle(state.yaw-state.course)
-  const forecast = state.yaw + state.rate*.064
+  // A slower hull keeps rotating longer after the key is released.
+  const forecast = state.yaw + state.rate*.064/(state.glider?.agility ?? 1)
   const miss = Math.sin(direction - state.course)*state.speed*remaining
   const error = angle(direction-forecast) + Math.atan2(miss,Math.max(12,distance))
   const deadZone = threshold + Math.min(.098,Math.abs(slip)*.109)
@@ -22,7 +23,9 @@ export function aim(state, threshold = .024, lookAhead = .32) {
   const current = sight(state,state.next,threshold)
   // The next two gates are visible in succession. Begin banking towards
   // the second one just before passing through the first.
-  if (state.next+1 < gates.length && current.distance < state.speed*lookAhead &&
+  // Above cruise, a load-limited turn has to start earlier.
+  const lead = lookAhead + .13*Math.max(0, Math.min(1,(state.speed-90)/40))
+  if (state.next+1 < gates.length && current.distance < state.speed*lead/(state.glider?.turn ?? 1) &&
       Math.abs(current.error) < .29)
     return sight(state,state.next+1,threshold)
   return current

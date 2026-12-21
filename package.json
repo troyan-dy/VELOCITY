@@ -1,6 +1,6 @@
 {
   "name": "velocity",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "VELOCITY · гонка над океаном",
   "scripts": {
@@ -13,7 +13,8 @@
     "capture": "node tools/capture.mjs",
     "check:context": "node tools/context-recovery.mjs",
     "check:endurance": "node tools/endurance.mjs",
-    "check:browser": "node tools/browser.mjs"
+    "check:browser": "node tools/browser.mjs",
+    "check:lineup": "node tools/lineup.mjs"
   },
   "repository": {
     "type": "git",

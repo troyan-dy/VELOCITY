@@ -70,7 +70,8 @@ try {
   await advance(31)
   await shot('approach')
   let s = await state()
-  check('start and acceleration',s.phase==='flying' && Math.round(s.speed*3.6)===318,s)
+  check('start and acceleration',s.phase==='flying' && Math.abs(s.x)<.001 &&
+    Math.abs(s.s-182.2)<.3 && Math.round(s.speed*3.6)===301,s)
   await page.setViewportSize({width:1920,height:1080})
   await page.waitForTimeout(140)
   await shot('wide')
@@ -145,7 +146,7 @@ try {
   await advance(3)
   for(let i=0;i<6;i++) await key('Period')
   await page.keyboard.up('ArrowLeft')
-  await advance(27)
+  await advance(29)
   await shot('scrape')
   s = await state()
   check('graze deflects without respawn',s.notice==='graze' && s.hits===1 && s.x< -40 &&
@@ -158,11 +159,16 @@ try {
   await page.keyboard.down('Shift')
   await advance(14)
   s = await state()
-  check('boost speed and cost',s.speed>132 && s.energy<beforeBoost.energy &&
+  check('boost speed and cost',s.speed>113 && s.speed<115 && s.energy<beforeBoost.energy &&
     Math.abs(beforeBoost.energy-s.energy-1.4*.219)<.002,{...s,initialEnergy:beforeBoost.energy})
   await page.keyboard.down('s')
   await advance(11)
-  check('air brake overrides boost',(await state()).speed<50 && Math.abs((await state()).energy-s.energy)<.001)
+  const braked = await state()
+  await advance(17)
+  const slowed = await state()
+  check('air brake overrides boost',braked.speed>60 && braked.speed<70 && slowed.speed>46 && slowed.speed<50 &&
+    Math.abs(braked.energy-s.energy)<.001 && Math.abs(slowed.energy-s.energy)<.001,
+    {brakedSpeed:braked.speed,slowedSpeed:slowed.speed,energy:slowed.energy,initialEnergy:s.energy})
   await page.keyboard.up('s')
   await page.keyboard.up('Shift')
   const cdp = await ctx.newCDPSession(page)

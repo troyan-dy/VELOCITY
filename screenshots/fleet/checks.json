@@ -1,10 +1,10 @@
 {
   "version": "1.1.0",
-  "source": "26dec2a104b25e9fb0af03ec6c1c1d1eb6a39171",
+  "source": "410907482ca41e66146a95a7e9578c4bd5b3f311",
   "date": "2026-12-21",
   "platform": "win32",
   "node": "v24.22.1",
-  "standaloneSha256": "72f7fbe590018532ee9db54884327eea5bdb8d817d8da31be5b6fdcbfafb8e4d",
+  "standaloneSha256": "b56dea25fffea591384a3194f433d716b5e7b62f4a2c2a016da797223b0623ca",
   "simulator": {
     "hz": 120,
     "inputMs": 100,
@@ -29,11 +29,11 @@
           1080
         ],
         "quality": 1,
-        "frames": 18587,
-        "meanFps": 279.93,
+        "frames": 18591,
+        "meanFps": 279.95,
         "p95Ms": 3.7,
-        "maxMs": 10.6,
-        "seconds": 67.401,
+        "maxMs": 7.1,
+        "seconds": 67.412,
         "gates": 36,
         "centered": 36,
         "hits": 0,
@@ -212,11 +212,11 @@
             720
           ],
           "quality": 1,
-          "frames": 20263,
-          "meanFps": 279.43,
+          "frames": 20296,
+          "meanFps": 279.91,
           "p95Ms": 3.7,
-          "maxMs": 114.3,
-          "seconds": 73.517,
+          "maxMs": 10.7,
+          "seconds": 73.511,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -229,11 +229,11 @@
             1080
           ],
           "quality": 1,
-          "frames": 13509,
-          "meanFps": 279.65,
+          "frames": 13507,
+          "meanFps": 279.94,
           "p95Ms": 3.7,
-          "maxMs": 43,
-          "seconds": 49.31,
+          "maxMs": 7.1,
+          "seconds": 49.256,
           "gates": 36,
           "centered": 35,
           "hits": 0,
@@ -246,11 +246,11 @@
             1440
           ],
           "quality": 1,
-          "frames": 17182,
-          "meanFps": 271.94,
+          "frames": 17532,
+          "meanFps": 277.07,
           "p95Ms": 3.7,
           "maxMs": 7.3,
-          "seconds": 64.19,
+          "seconds": 64.276,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -263,11 +263,11 @@
             768
           ],
           "quality": 1,
-          "frames": 20299,
+          "frames": 20297,
           "meanFps": 279.96,
           "p95Ms": 3.7,
-          "maxMs": 4.1,
-          "seconds": 73.509,
+          "maxMs": 3.8,
+          "seconds": 73.505,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -280,11 +280,11 @@
             1080
           ],
           "quality": 1,
-          "frames": 17677,
+          "frames": 17720,
           "meanFps": 279.96,
           "p95Ms": 3.7,
           "maxMs": 3.8,
-          "seconds": 64.144,
+          "seconds": 64.293,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -305,11 +305,11 @@
           1080
         ],
         "quality": 1,
-        "frames": 18582,
-        "meanFps": 279.92,
+        "frames": 18553,
+        "meanFps": 279.8,
         "p95Ms": 3.7,
-        "maxMs": 14.4,
-        "seconds": 67.386,
+        "maxMs": 42.9,
+        "seconds": 67.309,
         "gates": 36,
         "centered": 36,
         "hits": 0,
@@ -488,11 +488,11 @@
             720
           ],
           "quality": 1,
-          "frames": 20250,
-          "meanFps": 279.4,
+          "frames": 20290,
+          "meanFps": 279.92,
           "p95Ms": 3.7,
-          "maxMs": 117.9,
-          "seconds": 73.483,
+          "maxMs": 10.7,
+          "seconds": 73.484,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -505,11 +505,11 @@
             1080
           ],
           "quality": 1,
-          "frames": 13457,
-          "meanFps": 279.67,
+          "frames": 13487,
+          "meanFps": 279.96,
           "p95Ms": 3.7,
-          "maxMs": 39.3,
-          "seconds": 49.117,
+          "maxMs": 3.9,
+          "seconds": 49.176,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -522,11 +522,11 @@
             1440
           ],
           "quality": 1,
-          "frames": 16830,
-          "meanFps": 266.34,
-          "p95Ms": 7,
-          "maxMs": 10.8,
-          "seconds": 64.196,
+          "frames": 17532,
+          "meanFps": 277.07,
+          "p95Ms": 3.7,
+          "maxMs": 7.3,
+          "seconds": 64.281,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -539,11 +539,11 @@
             768
           ],
           "quality": 1,
-          "frames": 20302,
+          "frames": 20298,
           "meanFps": 279.96,
           "p95Ms": 3.7,
-          "maxMs": 4,
-          "seconds": 73.52,
+          "maxMs": 3.8,
+          "seconds": 73.5,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -556,11 +556,11 @@
             1080
           ],
           "quality": 1,
-          "frames": 17680,
+          "frames": 17701,
           "meanFps": 279.96,
           "p95Ms": 3.7,
-          "maxMs": 4,
-          "seconds": 64.154,
+          "maxMs": 3.8,
+          "seconds": 64.228,
           "gates": 36,
           "centered": 36,
           "hits": 0,
@@ -575,7 +575,7 @@
   "replays": [
     {
       "file": "VELOCITY-Canyon.mp4",
-      "sha256": "2e781cf8c3c66e654d45d21df54175d10da8612c898eb1dae7c6141bbff9bbe5",
+      "sha256": "7f2062a431e16d021f6f071a00eaf4bed9fe5eacc2a00347f4180ecfdfb95e5f",
       "track": "canyon",
       "glider": "titan",
       "width": 1600,
@@ -590,7 +590,7 @@
     },
     {
       "file": "VELOCITY-Polar.mp4",
-      "sha256": "fab4bb36ae8f99c1889f0ee2d81fd90c994c0b97aa7f23c3c1dc665010a7f4e2",
+      "sha256": "c54428f2502e72bcb4c9c23fdab8694ef07f81dbad6b57c5ccece8f5723fc5ff",
       "track": "polar",
       "glider": "vector",
       "width": 1600,
@@ -603,5 +603,61 @@
       "hits": 0,
       "misses": 0
     }
-  ]
+  ],
+  "firstGate": {
+    "glider": "vector",
+    "course": "tide",
+    "durationSec": 5.5,
+    "excludeSec": 1,
+    "controlsIntervalMs": 112,
+    "coldStartModes": [
+      "1280x720",
+      "1600x800",
+      "1280x720 after pause and resize"
+    ],
+    "maxFrameMs": {
+      "chrome": [
+        14.2,
+        14.2,
+        10.7
+      ],
+      "msedge": [
+        10.7,
+        10.8,
+        10.6
+      ]
+    },
+    "before": {
+      "source": "26dec2a",
+      "separate1280x720AfterRestartsMs": {
+        "chrome": 60.7,
+        "msedge": 60.7
+      },
+      "maxParallelEnduranceMs": 117.9
+    },
+    "normalizedColorRmse": {
+      "center": 0.00228113,
+      "gate": 0.00219664,
+      "graze": 0.00216977,
+      "miss": 0.00229377,
+      "impact": 0.00212826,
+      "return": 0.0020903
+    }
+  },
+  "additionalEdgeWithConcurrentScreenshots": {
+    "size": [
+      1920,
+      1080
+    ],
+    "quality": 1,
+    "frames": 18540,
+    "meanFps": 279.57,
+    "p95Ms": 3.7,
+    "maxMs": 89.3,
+    "seconds": 67.323,
+    "gates": 36,
+    "centered": 36,
+    "hits": 0,
+    "misses": 0
+  }
 }

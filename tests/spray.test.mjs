@@ -6,6 +6,7 @@ import { applyAtmosphere, toneNames } from '../src/render/atmosphere.ts'
 import { hullMaterial, lit, retone, tideTone } from '../src/render/enamel.ts'
 import { nozzleMaterial } from '../src/render/nozzle.ts'
 import { Wake, carryLimit, sideslipCarry, sway } from '../src/render/wake.ts'
+import { Flight } from '../src/flight.ts'
 
 const key = [.517, .308, .187]  // hull sun key as tuned under tide
 const sky = [.846, .741, .739]  // hull sky ambient as tuned under tide
@@ -133,4 +134,38 @@ test('wake update measures sideslip without touching the trail or quality scalin
   assert.ok(u.carry.value < 0)
   wake.update(drift.flight, drift.history, 800, .5)
   assert.equal(u.carry.value, sideslipCarry(.2, 72, .2, 1, 0), 'deterministic')
+})
+
+// A real glider: 1.5 s from rest, then 0.3 s of full lock into a banked turn.
+function bankedTurn(axis) {
+  const flight = new Flight()
+  flight.start()
+  for (let i = 0; i < 180; i++) flight.tick({axis: 0, boost: false})
+  for (let i = 0; i < 36; i++) flight.tick({axis, boost: false})
+  const wake = new Wake(paint())
+  const u = wake.group.children[2].material.uniforms
+  wake.update(flight.sample(1), flight.history, 800, 1)
+  // Droplets are thrown along trail[0].zw, the hull's right axis.
+  const [, , rightX, rightZ] = u.trail.value[0].toArray()
+  const [before, now] = flight.history.slice(-2)
+  const lateral = (now.x - before.x)*rightX + (now.z - before.z)*rightZ
+  return {flight, now, lateral, rightX, rightZ, carry: u.carry.value}
+}
+
+test('a real banked turn carries the spray the way the hull actually slides', () => {
+  const left = bankedTurn(-1), right = bankedTurn(1)
+  for (const run of [left, right]) {
+    assert.equal(run.flight.phase, 'flying')
+    assert.equal(run.flight.hits, 0, 'open water, no contact')
+    assert.ok(run.flight.speed > 5)
+    assert.ok(Math.abs(run.now.bank) > .02, 'the hull is banked')
+    assert.ok(Math.abs(run.rightX - Math.cos(run.now.yaw)) < 1e-12)
+    assert.ok(Math.abs(run.rightZ - Math.sin(run.now.yaw)) < 1e-12)
+    assert.ok(Math.abs(run.lateral) > 1e-5, 'measurable sideways travel')
+    assert.equal(Math.sign(run.carry), Math.sign(run.lateral), 'spray follows the actual slide')
+  }
+  assert.ok(right.lateral < 0 && right.carry < 0, 'a right turn slides, and throws water, to the left')
+  assert.ok(left.now.bank*right.now.bank < 0, 'opposite banks')
+  assert.ok(Math.abs(left.lateral + right.lateral) < 1e-9)
+  assert.ok(Math.abs(left.carry + right.carry) < 1e-9)
 })

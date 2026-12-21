@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CRAFT_Y, Minimap, OFF_ROUTE, RADIUS, findTurns, fit, pin, previewRoute,
+  CRAFT_Y, Minimap, OFF_ROUTE, RADIUS, SCALE, findTurns, fit, pin, previewRoute,
   progress, project, radarTransform, routeStatus, sample, upcoming,
 } from '../src/minimap.ts'
 
@@ -350,4 +350,62 @@ test('previewRoute avoids a degenerate gradient when start and finish coincide',
     Number(degGrad.getAttribute('y2')) - Number(degGrad.getAttribute('y1')),
   )
   assert.ok(degSpan > 10, `expected non-degenerate point gradient, got span ${degSpan}`)
+})
+
+test('pin clamps along the craft-origin ray and rejects origins outside the rim', () => {
+  const p = pin(100, CRAFT_Y, RADIUS - 6, CRAFT_Y)
+  assert.equal(p.edge, true); assert.ok(p.x > 0)
+  near(p.y, CRAFT_Y); near(Math.hypot(p.x, p.y), RADIUS - 6)
+  for (const [limit, origin] of [[10, 10], [10, -12], [0, 0], [-5, 0], [NaN, 0], [Infinity, 0], [10, NaN]]) {
+    assert.throws(() => pin(100, 0, limit, origin), RangeError, `limit ${limit}, origin ${origin}`)
+  }
+  // The craft must sit inside the tightest rim limit used by the radar (turn R-6).
+  assert.ok(CRAFT_Y > 0 && CRAFT_Y < RADIUS - 6)
+})
+
+test('an off-screen turn chevron lies on the bearing from the craft', () => {
+  const host = fakeHost()
+  const radar = new Minimap(host, bends)
+  const mark = byClass(host, 'vmm-mark')[0]
+  const yaw = Math.PI / 2
+  radar.update({ x: 0, z: 0, s: 0, yaw, course: 0, next: 0 })
+  assert.equal(mark.hasAttribute('data-idle'), false)
+  assert.equal(mark.hasAttribute('data-edge'), true)
+  const a = radar.apexes[0], rel = a.yaw - yaw, side = Math.sign(radar.turns[0].angle)
+  const q = project(a.x, a.z, 0, 0, yaw)
+  const ix = q.x + side * 5 * Math.cos(rel), iy = q.y + CRAFT_Y + side * 5 * Math.sin(rel)
+  const bearing = Math.atan2(ix, CRAFT_Y - iy)
+  assert.ok(Math.abs(bearing) > 1, `fixture bearing ${bearing} is lateral`)
+  const p = translateOf(mark)
+  near(Math.hypot(p.x, p.y), RADIUS - 6, .01)
+  near(Math.atan2(p.x, CRAFT_Y - p.y), bearing, .002)
+})
+
+test('an in-disc turn chevron may sit near the gate but never over it', () => {
+  const free = new Minimap(fakeHost(), bends)
+  const mark0 = byClass(free.element, 'vmm-mark')[0]
+  assert.equal(mark0.hasAttribute('data-edge'), false)
+  const c = translateOf(mark0)
+  const hiddenWithGateAt = dx => {
+    const gate = { s: 250, x: (c.x + dx) / SCALE, z: (c.y - CRAFT_Y) / SCALE, yaw: 0, radius: 17 }
+    const radar = new Minimap(fakeHost(), { ...bends, gates: [gate, ...bends.gates.slice(1)] })
+    assert.equal(byClass(radar.element, 'vmm-gate')[0].hasAttribute('data-edge'), false)
+    return byClass(radar.element, 'vmm-mark')[0].hasAttribute('data-idle')
+  }
+  assert.equal(hiddenWithGateAt(9), false, 'chevron clear of the gate halo stays visible')
+  assert.equal(hiddenWithGateAt(7), true, 'chevron overlapping the gate is suppressed')
+})
+
+test('previewRoute spreads the gradient across nearly closed loops', () => {
+  const finish = 1560
+  const loop = makeTrack(s => 2 * Math.PI * s / 1600, finish)
+  const pts = fit(sample(loop, 0, finish, 25), 170, 55, 5).points
+  const gap = Math.hypot(pts.at(-1).x - pts[0].x, pts.at(-1).y - pts[0].y)
+  assert.ok(gap > 2 && gap < 0.15 * 55, `fixture start-finish gap ${gap}`)
+  const grad = all(previewRoute(fakeHost(), loop)).find(n => n.tag === 'linearGradient')
+  const span = Math.hypot(
+    Number(grad.getAttribute('x2')) - Number(grad.getAttribute('x1')),
+    Number(grad.getAttribute('y2')) - Number(grad.getAttribute('y1')),
+  )
+  assert.ok(span > 20, `expected gradient across the loop, got span ${span}`)
 })

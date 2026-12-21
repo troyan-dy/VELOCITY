@@ -32,7 +32,18 @@ export const WRONG_WAY = 1.9
 
 const SVG = 'http://www.w3.org/2000/svg'
 const TURN_EDGE_RANGE = 1000
+// Geometry invariants, enforced by tests/minimap.test.mjs:
+// - The craft origin (0, CRAFT_Y) lies strictly inside every rim limit passed
+//   to pin() (tether R-3, gate R-5, turn R-6), so every off-screen cue sits on
+//   the bearing from the craft.
+// - Cues on the rim keep CUE_GAP between centres. Inside the disc a turn
+//   chevron may come within INNER_GAP of the gate, which still clears the
+//   gate halo (4.6) plus the chevron half-height (3.2).
 const CUE_GAP = 10
+const INNER_GAP = 8
+// Start and finish closer than this fraction of the smaller preview side
+// count as a closed loop when aiming the route gradient.
+const LOOP_GAP = 0.15
 let uid = 0
 
 export const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
@@ -53,9 +64,14 @@ export function radarTransform(x: number, z: number, yaw: number) {
   return `translate(0 ${CRAFT_Y}) rotate(${fmt(-deg(yaw))}) translate(${fmt(-x * SCALE)} ${fmt(-z * SCALE)})`
 }
 
-// Intersect the ray from the icon with the circular rim. The craft sits
-// below the centre, so a radial clamp would point sideways targets down.
+// Intersect the ray from (0, originY) through the icon with the circular rim.
+// The craft sits below the centre, so a radial clamp would point sideways
+// targets down. The origin must lie strictly inside a positive radius or the
+// ray could miss the rim; such calls throw instead of returning NaN.
 export function pin(x: number, y: number, limit: number, originY = 0) {
+  if (!(limit > 0) || !Number.isFinite(limit) || !(Math.abs(originY) < limit)) {
+    throw new RangeError(`pin origin ${originY} must lie inside radius ${limit}`)
+  }
   if (x*x + y*y <= limit*limit) return { x, y, edge: false }
   const d = Math.hypot(x, y - originY)
   const dx = x/d, dy = (y - originY)/d
@@ -347,7 +363,7 @@ export class Minimap {
         rel = a.yaw - f.yaw
         side = Math.sign(t.angle)
         const q = project(a.x, a.z, f.x, f.z, f.yaw)
-        const pos = pin(q.x + side * 5 * Math.cos(rel), q.y + CRAFT_Y + side * 5 * Math.sin(rel), R - 6)
+        const pos = pin(q.x + side * 5 * Math.cos(rel), q.y + CRAFT_Y + side * 5 * Math.sin(rel), R - 6, CRAFT_Y)
         // Inside the disc both upcoming chevrons sit on their bends; outside
         // it only an imminent primary turn ahead on-course may pin to the rim,
         // keeping far or wrong-way turns from stacking on the edge.
@@ -355,7 +371,8 @@ export class Minimap {
         const nearTurn = i === 0 && !off && q.y < 0
           && t.apex - s <= TURN_EDGE_RANGE && distM <= TURN_EDGE_RANGE
         const overlapsTurn = prevMark && Math.hypot(pos.x - prevMark.x, pos.y - prevMark.y) < CUE_GAP
-        const overlapsGate = gatePos && Math.hypot(pos.x - gatePos.x, pos.y - gatePos.y) < CUE_GAP
+        const gateGap = pos.edge || gatePos?.edge ? CUE_GAP : INNER_GAP
+        const overlapsGate = gatePos && Math.hypot(pos.x - gatePos.x, pos.y - gatePos.y) < gateGap
         if ((!pos.edge || nearTurn) && !overlapsTurn && !overlapsGate) m = pos
       }
       flag(mark, 'data-idle', !m)
@@ -389,9 +406,9 @@ export function previewRoute(host: HTMLElement, track: Route, width = 170, heigh
   const view = fit(sample(track, 0, track.finish, 25), width, height, 5)
   const pts = view.points, a = pts[0], b = pts[pts.length - 1]
   let gx2 = b.x, gy2 = b.y
-  // Closed loops share start and finish coordinates; aim the gradient across
-  // the widest span from start so SVG does not collapse it to a flat colour.
-  if (Math.hypot(gx2 - a.x, gy2 - a.y) < 2) {
+  // Closed or nearly closed loops put start and finish close together; aim
+  // the gradient across the widest span from start so it stays visible.
+  if (Math.hypot(gx2 - a.x, gy2 - a.y) < LOOP_GAP * Math.min(width, height)) {
     let best = 0
     for (const p of pts) {
       const dist = Math.hypot(p.x - a.x, p.y - a.y)

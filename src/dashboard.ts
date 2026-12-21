@@ -1,6 +1,7 @@
-import { angle, bearing, clamp, gates, plane } from './course.ts'
+import { angle, bearing, clamp, plane } from './course.ts'
 import { formatTime, penalty } from './flight.ts'
 import type { Flight } from './flight.ts'
+import type { RecordResult } from './preferences.ts'
 
 export const $ = <E extends Element = HTMLElement>(q: string) => document.querySelector<E>(q)!
 const panel = $('#panel'), hud = $('#hud'), cue = $('#cue')
@@ -24,7 +25,6 @@ const segments = Array.from({length:3},(_,i) => paths.map((d,k) => {
   return {part, key: 'abcdefg'[k]}
 }))
 let last = ''
-const bestKey = 'velocity.tide.best.free'
 export function read(key: string) {
   try {return localStorage.getItem(key)}
   catch {return null}
@@ -33,53 +33,72 @@ export function save(key: string, value: string) {
   try {localStorage.setItem(key,value);return true}
   catch {return false}
 }
-const initial = Number(read(bestKey))
-let best = initial > 0 && isFinite(initial) ? initial : Infinity
+
+// Records shown for the selected glider and course.
+export interface Standing {
+  // Best time of this pair, Infinity when there is none.
+  best: number
+  // True when that best lives only in this window's memory.
+  session: boolean
+  // The run just finished, recorded once at the flag.
+  result: RecordResult | null
+}
 
 export function soundIcon(muted: boolean) {
   $('#sound span').textContent = muted ? 'Звук выключен' : 'Звук включён'
   $('#sound').setAttribute('aria-pressed',String(!muted))
 }
 
-export function screens(f: Flight) {
+export function screens(f: Flight, view: Standing) {
+  const total = f.track.gates.length
+  const ready = f.phase === 'ready', paused = f.phase === 'paused', finished = f.phase === 'finished'
   panel.hidden = f.phase === 'flying'
   hud.hidden = !panel.hidden
   panel.dataset.phase = f.phase
-  $('#eyebrow').textContent = f.phase==='ready' ? 'Гонка на время   /   6,43 км   /   36 ворот' : 'VELOCITY'
-  $('#times').hidden = !(f.phase==='ready' && Number.isFinite(best)) && f.phase!=='paused'
-  $('#times').textContent = f.phase==='paused' ?
-    formatTime(f.total)+'   ·   Ворота '+(f.next-f.misses)+' из '+gates.length :
-    Number.isFinite(best) ? 'Личный рекорд   '+formatTime(best) : ''
+  hud.dataset.track = f.track.id
+  $('#eyebrow').textContent = ready ? 'Гонка на время' : f.track.name + '   /   ' + f.glider.name
+  const best = Number.isFinite(view.best) ?
+    (view.session ? 'Лучшее в этом окне   ' : 'Личный рекорд   ') + formatTime(view.best) : ''
+  $('#times').hidden = !ready && !paused
+  $('#times').textContent = paused ?
+    formatTime(f.total)+'   ·   Ворота '+(f.next-f.misses)+' из '+total+(best ? '\n'+best : '') :
+    best || 'Рекорда пока нет'
   flash.style.opacity = '0'
-  $('#result').hidden = f.phase !== 'finished'
-  $('#controls').hidden = f.phase === 'finished'
-  $('#escapeHint').hidden = f.phase==='finished'
-  $('#escapeHint span').textContent = f.phase==='paused' ? 'В гонку' : 'Пауза'
-  $('#restartHint').hidden = f.phase==='finished'
-  if (f.phase === 'ready') {
+  $('#menu').hidden = !ready
+  $('#help').hidden = !ready
+  $('#hangar').hidden = !paused && !finished
+  $('#result').hidden = !finished
+  $('#controls').hidden = finished
+  $('#escapeHint').hidden = finished
+  $('#escapeHint span').textContent = paused ? 'В гонку' : 'Пауза'
+  $('#restartHint').hidden = finished
+  if (ready) {
     $('#primary').textContent = 'Старт'
     $('#heading').textContent = 'VELOCITY'
-  } else if (f.phase === 'paused') {
+  } else if (paused) {
     $('#primary').textContent = 'Продолжить'
     $('#heading').textContent = 'Пауза'
-  } else if (f.phase === 'finished') {
+  } else if (finished) {
     $('#primary').textContent = 'Заново'
     $('#heading').textContent = 'Финиш'
     $('#total').textContent = formatTime(f.total)
     $('#split').textContent = formatTime(f.time) + ' в пути   ·   ' +
       (f.misses ? 'Штраф +' + f.misses*penalty + ' с' : 'Без штрафов')
-    $('#performance').textContent = 'Ворота '+(f.next-f.misses)+' из '+gates.length+
+    $('#performance').textContent = 'Ворота '+(f.next-f.misses)+' из '+total+
       '   ·   По центру '+f.centered+'   ·   Удары '+f.hits
-    const record = f.total < best
-    best = Math.min(f.total,best)
-    const saved = !record || save(bestKey,String(best))
-    $('#record').textContent = (record ? 'Новый личный рекорд   ' : 'Личный рекорд   ') +
-      formatTime(best) + (saved ? '' : '   ·   Только в этом окне')
+    const result = view.result
+    const time = result ? result.best : view.best
+    // An unsaved improvement is not presented as a lasting record.
+    const session = result ? !result.saved : view.session
+    $('#record').textContent = !Number.isFinite(time) ? '' :
+      (session ? 'Лучшее в этом окне   ' : result?.improved ? 'Новый личный рекорд   ' : 'Личный рекорд   ') +
+      formatTime(time)
   }
 }
 
 export function dashboard(f: Flight) {
   if (f.phase !== 'flying') return
+  const { gates } = f.track
   const speedText = String(Math.round(f.speed*3.6)).padStart(3,' ')
   if (speedText !== last) {
     speed.setAttribute('aria-label',speedText.trim()+' км/ч')

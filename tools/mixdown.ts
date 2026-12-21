@@ -1,20 +1,32 @@
-import { Flight } from '../src/flight.ts'
+import { Flight, courses, gliders } from '../src/flight.ts'
 import type { Input } from '../src/skimmer.ts'
 import { Mixer } from '../src/sound.ts'
 
 declare const controls: Input[]
+// Course and glider ids injected by tools/capture.mjs.
+declare const captureTrack: string
+declare const captureGlider: string
 declare global {
-  interface Window { take?: string[] }
+  interface Window {
+    take?: string[]
+    mixed?: {
+      trackId: string; gliderId: string; gateCount: number; phase: string
+      next: number; hits: number; misses: number; total: number
+    }
+  }
 }
 
 // Render the same Web Audio graph used in the race. Offline time follows the
 // input log rather than the wall-clock time needed to encode each screenshot.
 async function mixdown() {
+  const track = courses.find(c => c.id === captureTrack)
+  const glider = gliders.find(g => g.id === captureGlider)
+  if (!track || !glider) throw new Error('Unknown capture selection ' + captureGlider + '/' + captureTrack)
   const hz = 48000
   const frames = controls.length*(hz/10)
   const ctx = new OfflineAudioContext(2,frames,hz)
   const sound = new Mixer(ctx)
-  const flight = new Flight()
+  const flight = new Flight(glider, track)
   flight.start()
   let tick = 0
   flight.onCue = cue=>sound.cue(cue,tick/120)
@@ -37,6 +49,11 @@ async function mixdown() {
       pcm[j*2+1] = Math.max(-1,Math.min(1,right[i+j]))*32767
     }
     chunks.push(btoa(String.fromCharCode(...new Uint8Array(pcm.buffer))))
+  }
+  // The race the soundtrack heard; capture.mjs checks it against the input log.
+  window.mixed = {
+    trackId: flight.track.id, gliderId: flight.glider.id, gateCount: flight.track.gates.length,
+    phase: flight.phase, next: flight.next, hits: flight.hits, misses: flight.misses, total: flight.total,
   }
   window.take = chunks
 }

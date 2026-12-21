@@ -1,7 +1,8 @@
 import * as T from 'three'
-import { clamp, courses, smooth } from '../course.ts'
+import { clamp, courses, mix, smooth } from '../course.ts'
 import type { Course } from '../course.ts'
 import type { Flight } from '../flight.ts'
+import type { AirframeState } from '../skimmer.ts'
 import { applyAtmosphere, clearColor } from './atmosphere.ts'
 import { Airframe } from './hull.ts'
 import { makeMist, makeSurf, mistGeometry, surfGeometry } from './coast.ts'
@@ -22,6 +23,37 @@ import { Wake } from './wake.ts'
 function swap(mesh: T.Mesh, geometry: T.BufferGeometry) {
   mesh.geometry.dispose()
   mesh.geometry = geometry
+}
+
+// Lens and composition for a viewport aspect. From 1.29 up this is exactly
+// the original tuning, which keeps the angular width of the craft on 16:9
+// screens. Narrower windows ease the horizontal half-angle down to a fixed
+// minimum instead of cropping the wingtips, centre the menu pan and drop the
+// craft into the lower part of a tall frame, below the menu.
+export function framing(aspect: number) {
+  const lens = .5543 * Math.pow(2/clamp(aspect,1.29,2.25),.82)
+  if (aspect >= 1.29) return {lens, pan: 1, drop: 0}
+  const narrow = smooth(clamp((1.29-aspect)/.54))
+  // Below .45 the vertical angle stops growing, near 110 degrees.
+  const tall = mix(lens*1.29,.64,narrow)/Math.max(aspect,.45)
+  // The default shot has the craft .16 rad below its axis. Pitch up until
+  // it sits about halfway down the lower half of the frame.
+  return {lens: tall, pan: 1-narrow, drop: narrow*Math.max(0,Math.atan(.5*tall)-.16)}
+}
+
+// Places the chase camera. The menu offsets blend out with start and end,
+// so the shot stays continuous from the start screen into the race.
+export function aim(camera: T.PerspectiveCamera, f: AirframeState, start: number, end: number, drift: number) {
+  const {lens, pan, drop} = framing(camera.aspect)
+  const a = f.camYaw+start*(.166+.048*drift)+end*.215
+  camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
+  camera.updateProjectionMatrix()
+  // At the FOV cap, pull back slightly to keep the nearer wing in frame.
+  const follow = 11.6 + f.boost*.24 - start*.822 - 1.21*end + 8*Math.max(0,.62-camera.aspect)
+  camera.position.set(f.x - Math.sin(a)*follow, f.camHeight-.305*start-.44*end, f.z + Math.cos(a)*follow)
+  camera.rotation.set(-.042+drop*Math.max(start,end),
+    -a-f.camLead+start*.315*pan+end*.265*pan, -f.camRoll, 'YXZ')
+  return a
 }
 
 // Everything that depends on the chart. Materials and uniform objects persist
@@ -251,18 +283,10 @@ export class World {
       nearest = last
     this.materials.archPose.value.set(nearest.x,nearest.z,Math.cos(nearest.yaw),Math.sin(nearest.yaw))
     this.materials.archRadius.value = nearest.radius
-    const a = f.camYaw+start*(.166+.048*drift)+end*.215
     this.ship.position.set(f.x,f.y,f.z)
     this.ship.rotation.set(f.pitch,-f.yaw,-f.bank,'YXZ')
     const camera = this.camera
-    // Keep the angular width of the craft on 16:9 screens and clear the wingtips.
-    const aspect = clamp(camera.aspect,1.29,2.25)
-    const lens = .5543 * Math.pow(2/aspect,.82)
-    camera.fov = T.MathUtils.radToDeg(2*Math.atan(lens)) + f.boost*6.4 - f.brake*1.6
-    camera.updateProjectionMatrix()
-    const follow = 11.6 + f.boost*.24 - start*.822 - 1.21*end
-    camera.position.set(f.x - Math.sin(a)*follow, f.camHeight-.305*start-.44*end, f.z + Math.cos(a)*follow)
-    camera.rotation.set(-.042, -a-f.camLead+start*.315+end*.265, -f.camRoll, 'YXZ')
+    const a = aim(camera,f,start,end,drift)
     const strike = flight.strike
     this.impact.update(strike,f.time)
     if(strike && f.time>=strike.when && f.time-strike.when<.36) {

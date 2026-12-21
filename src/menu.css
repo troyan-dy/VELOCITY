@@ -87,13 +87,22 @@
   #panel[data-phase="ready"] .brand,
   #panel[data-phase="ready"]:not([data-help="true"]) #controls { display: none; }
 }
-@media (max-aspect-ratio: 1/1) {
+/* Tall windows: the menu sits at the top, the camera frames the craft in the clear lower part. */
+@media (max-aspect-ratio: 1/1), (max-aspect-ratio: 6/5) and (min-height: 740px) {
   #panel { padding-inline: 5vw; }
-  #panel[data-phase="ready"] section { width: min(80vw, 29em); }
-  #panel[data-phase="ready"] { background: linear-gradient(90deg, #04151bf2, #06161cc4 52%, #04151b47); }
+  #panel:is([data-phase="ready"], [data-phase="finished"]) section { margin-block: 0 auto; }
+  #panel[data-phase="ready"] section { width: min(80vw, 29em); font-size: clamp(12px, min(1.5vh, 2.1vw), 22px); }
+  #panel[data-phase="ready"] {
+    background: linear-gradient(158deg, #04151bf5, #06161cbd 39%, #0a1c2320 62%, transparent 72%);
+  }
+  #panel[data-phase="paused"] { background: linear-gradient(110deg, #04151bee, #06161c8a); }
+  #panel[data-phase="finished"], #panel[data-phase="ready"][data-help="true"] {
+    background: linear-gradient(180deg, #04151bf2, #06161cd6 48%, transparent 83%);
+  }
   #panel:not([data-phase="ready"]) #eyebrow, #times { white-space: pre-wrap; }
 }
 @media (max-width: 580px) {
+  #panel[data-phase="ready"] { background: linear-gradient(180deg, #04151bf2, #06161ccf 45%, transparent 75%); }
   #panel[data-phase="ready"] section { width: min(90vw, 29em); }
   .picker-body strong { font-size: clamp(1.25em, 5vw, 1.8em); }
   .picker-body span { white-space: normal; }

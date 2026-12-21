@@ -1,33 +1,67 @@
 import * as T from 'three'
 import type { Paint } from './maps.ts'
 
+// Fits the orthographic sun view to every stone vertex of the current chart.
+// Stone buffers hold world coordinates, so object transforms are ignored.
+export function sunCamera(stones: T.Object3D, sunDir: T.Vector3, margin = 6) {
+  const buffers: ArrayLike<number>[] = []
+  stones.traverse(child => {
+    if (child instanceof T.Mesh) buffers.push(child.geometry.getAttribute('position').array)
+  })
+  const p = new T.Vector3(), world = new T.Box3(), view = new T.Box3()
+  const each = (visit: (q: T.Vector3) => void) => {
+    for (const a of buffers) for (let i = 0; i < a.length; i += 3) visit(p.set(a[i], a[i+1], a[i+2]))
+  }
+  each(q => world.expandByPoint(q))
+  if (world.isEmpty()) world.setFromCenterAndSize(new T.Vector3(), new T.Vector3(2, 2, 2))
+  const center = world.getCenter(new T.Vector3())
+  const camera = new T.OrthographicCamera()
+  camera.position.copy(center).addScaledVector(sunDir, world.getSize(new T.Vector3()).length()*.5+100)
+  camera.lookAt(center)
+  camera.updateMatrixWorld()
+  each(q => view.expandByPoint(q.applyMatrix4(camera.matrixWorldInverse)))
+  if (view.isEmpty()) view.setFromCenterAndSize(new T.Vector3(0, 0, -100), new T.Vector3(2, 2, 2))
+  camera.left = view.min.x-margin
+  camera.right = view.max.x+margin
+  camera.bottom = view.min.y-margin
+  camera.top = view.max.y+margin
+  camera.near = Math.max(.1, -view.max.z-margin)
+  camera.far = -view.min.z+margin
+  camera.updateProjectionMatrix()
+  return camera
+}
+
 // Sun direction and ruins are static. A single depth pass covers the whole
 // race, so the penumbra stays put when the chase camera swings around.
 export function castShadows(renderer: T.WebGLRenderer, stones: T.Group, paint: Paint) {
-  const width = Math.min(4096,renderer.capabilities.maxTextureSize)
-  const height = Math.round(width*.4375)
+  const camera = sunCamera(stones,paint.sunDir.value)
+  // Spend the texels along the longer side of the projected chart.
+  const size = Math.min(4096,renderer.capabilities.maxTextureSize)
+  const wide = camera.right-camera.left, tall = camera.top-camera.bottom
+  const width = wide>=tall ? size : Math.max(256,Math.round(size*wide/tall))
+  const height = wide>=tall ? Math.max(256,Math.round(size*tall/wide)) : size
   const depth = new T.DepthTexture(width,height,T.UnsignedIntType)
   depth.compareFunction = T.LessEqualCompare
   depth.magFilter = depth.minFilter = T.LinearFilter
   const buffer = new T.WebGLRenderTarget(width,height,{
     depthTexture:depth, format:T.RedFormat, minFilter:T.NearestFilter, magFilter:T.NearestFilter,
   })
-  const camera = new T.OrthographicCamera(-1690,1690,770,-770,1,8200)
-  const center = new T.Vector3(170,38,-3000)
-  camera.position.copy(center).addScaledVector(paint.sunDir.value,4100)
-  camera.lookAt(center)
-  camera.updateMatrixWorld()
+
   paint.sunMatrix.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
   const cast = new T.Scene()
   const solid = new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
   cast.overrideMaterial = solid
+  const parent = stones.parent
   cast.add(stones)
   renderer.setRenderTarget(buffer)
   renderer.render(cast,camera)
   renderer.setRenderTarget(null)
   cast.remove(stones)
+  parent?.add(stones)
   solid.dispose()
   paint.sunDepth.value = depth
+  // The caller owns the target and disposes it with the depth texture.
+  return buffer
 }
 
 export const inSunlight = `

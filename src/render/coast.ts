@@ -1,10 +1,12 @@
 import * as T from 'three'
-import { random, slabs } from '../course.ts'
+import { random, slabs as tide } from '../course.ts'
+import type { Slab } from '../course.ts'
+import { palette } from './atmosphere.ts'
 import type { Paint } from './maps.ts'
 
 // Shallow, drifting spray at the real foot of each structure. All billboards
 // use the same world vertical, so a banked chase camera cannot tilt the mist.
-export function makeMist(paint: Paint) {
+export function mistGeometry(slabs: Slab[]) {
   const pos:number[] = [], size:number[] = [], st:number[] = [], indices:number[] = []
   const rng = random(21533)
   for(const slab of slabs) {
@@ -30,6 +32,11 @@ export function makeMist(paint: Paint) {
   geo.setAttribute('uv',new T.Float32BufferAttribute(st,2))
   geo.setAttribute('dimensions',new T.Float32BufferAttribute(size,3))
   geo.setIndex(indices)
+  return geo
+}
+
+export function makeMist(paint: Paint, slabs: Slab[] = tide) {
+  const geo = mistGeometry(slabs)
   const mat = new T.ShaderMaterial({
     transparent:true, depthWrite:false, uniforms:paint,
     vertexShader: `
@@ -52,6 +59,7 @@ export function makeMist(paint: Paint) {
       }
     `,
     fragmentShader: `
+      ${palette}
       uniform sampler2D noiseMap;
       uniform float clock;
       uniform vec3 sunDir;
@@ -65,7 +73,7 @@ export function makeMist(paint: Paint) {
         float cloud = max(0.,.216+.63*n.r+.25*detail.r+.15*n.g-p.y*.31);
         float a = max(0.,1.-dot(p,p));
         float hot = pow(max(.0,dot(normalize(world-cameraPosition),sunDir)),3.);
-        vec3 col = mix(vec3(.594,.553,.618),vec3(1.,.616,.562),hot);
+        vec3 col = mix(MIST_COOL,MIST_HOT,hot);
         float fade = smoothstep(-.16,.22,world.y);
         gl_FragColor = vec4(col,cloud*a*a*strength*fade*.346);
       }
@@ -79,7 +87,7 @@ export function makeMist(paint: Paint) {
 
 // A narrow band of broken foam follows the actual footprint and moves over
 // the same broad waves as the ocean. It is not painted onto the rock.
-export function makeSurf(paint: Paint) {
+export function surfGeometry(slabs: Slab[]) {
   const pos:number[] = [], coords:number[] = [], indices:number[] = []
   for(const s of slabs) {
     if(s.y>0) continue
@@ -107,6 +115,11 @@ export function makeSurf(paint: Paint) {
   geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geometry.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
   geometry.setIndex(indices)
+  return geometry
+}
+
+export function makeSurf(paint: Paint, slabs: Slab[] = tide) {
+  const geometry = surfGeometry(slabs)
   const material = new T.ShaderMaterial({
     uniforms:paint, transparent:true, depthWrite:false,
     side:T.DoubleSide, forceSinglePass:true,
@@ -129,6 +142,7 @@ export function makeSurf(paint: Paint) {
       }
     `,
     fragmentShader: `
+      ${palette}
       uniform sampler2D noiseMap;
       uniform float clock;
       varying vec2 st,site;
@@ -139,7 +153,7 @@ export function makeSurf(paint: Paint) {
         float clumps = smoothstep(.49,.874, .63*n.r+.36*fine.g+.25*n.g-.59*st.y);
         float lip = exp(-24.*abs(st.y-.123-.154*n.g));
         float fade = smoothstep(.0,.091,min(st.x,1.-st.x))*(1.-smoothstep(.38,1.,st.y));
-        gl_FragColor = vec4(vec3(.836,.827,.812),fade*(.26*lip+.85*clumps)*foam);
+        gl_FragColor = vec4(FOAM,fade*(.26*lip+.85*clumps)*foam);
       }
     `,
   })

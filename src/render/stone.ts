@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mix, random, slabs, smooth } from '../course.ts'
+import { mix, random, slabs as tide, smooth } from '../course.ts'
 import type { Slab } from '../course.ts'
 import type { Paint } from './maps.ts'
 import { atmosphere } from './sky.ts'
@@ -78,9 +78,8 @@ function append(batch: Batch, slab: Slab) {
   }
 }
 
-export function makeStones(paint: Paint) {
-  const group = new T.Group()
-  const material = new T.ShaderMaterial({
+export function stoneMaterial(paint: Paint) {
+  return new T.ShaderMaterial({
     uniforms: paint,
     vertexShader: `
       attribute vec2 detail;
@@ -142,23 +141,23 @@ export function makeStones(paint: Paint) {
         float shine = dot(n,sunDir)+(crust-.67)*.203+.077*(mass.g-.5)+bounce+waterBounce;
         float light = smoothstep(-.095,.568,shine);
         float edge = exp(-1.62*max(0.,data.z));
-        vec3 shadow = vec3(.088,.151,.166)+vec3(.042,.039,.037)*b;
+        vec3 shadow = STONE_SHADOW+vec3(.042,.039,.037)*b;
         shadow += vec3(.058,.061,.063)*(crust-.47)*1.57;
         shadow += vec3(.028,.031,.024)*(pits*patina+lip+family*.47);
         float polish = pow(max(0.,dot(reflect(-v,n),sunDir)),8.);
         float rough = clamp(1.09*crust+.32*b+.125*patina+.17*family-.48,0.,1.24);
-        vec3 lit = mix(vec3(.20,.096,.099),vec3(.966,.379,.201),rough);
-        lit += vec3(.27,.214,.137)*pits*pits*(.33+patina+polish);
-        lit += vec3(.203,.09,.054)*lip;
+        vec3 lit = mix(STONE_DARK,STONE_LIT,rough);
+        lit += vec3(.27,.214,.137)*GLOW*pits*pits*(.33+patina+polish);
+        lit += vec3(.203,.09,.054)*GLOW*lip;
         float exposure = exposureAt(world+n*1.382);
         vec3 col = mix(shadow,lit,light*(.287+.713*exposure));
         col *= (1.-.236*fissure)*(1.-.788*line*weathered)*(.793+.207*smoothstep(.176,.527,crust));
         col *= mix(.828,1.08,smoothstep(.18,.75,bands.r+.21*family));
-        col += vec3(.313,.147,.058)*edge*(.082+.72*light)*(.21+grit.r);
-        col += vec3(.111,.078,.057)*smoothstep(.806,1.027,crust+.16*b);
-        col += vec3(.34,.186,.08)*smoothstep(.719,.958,crust+.103*mass.r)*
+        col += STONE_RIM*edge*(.082+.72*light)*(.21+grit.r);
+        col += vec3(.111,.078,.057)*GLOW*smoothstep(.806,1.027,crust+.16*b);
+        col += vec3(.34,.186,.08)*GLOW*smoothstep(.719,.958,crust+.103*mass.r)*
                smoothstep(-.124,.225,shine)*(.26+.74*grit.b);
-        col *= mix(vec3(.772,.84,.931),vec3(1.),exposure);
+        col *= mix(SHADE,vec3(1.),exposure);
         // Dark waterline and isolated damp, light-catching flakes.
         col *= mix(vec3(1.),vec3(.718,.814,.92),wet);
         col += vec3(.078,.132,.136)*wet*edge;
@@ -167,10 +166,10 @@ export function makeStones(paint: Paint) {
 
         float warm = pow(max(dot(-v,sunDir),0.),6.);
         float haze = 1. - exp(-pow(max(dist - 82.,0.)*.00423,1.14));
-        vec3 air = mix(vec3(.634,.405,.479),vec3(.949,.492,.451),warm);
+        vec3 air = mix(AIR_COOL,AIR_WARM,warm);
         float mist = exp(-max(0.,world.y)*.116) * smoothstep(52.,227.,dist);
         col = mix(col, air, haze*.94);
-        col = mix(col, vec3(.953,.521,.488),mist*.48);
+        col = mix(col, STONE_MIST,mist*.48);
         float dissolve = smoothstep(440.,775.,dist);
         if (dissolve >= 1.) discard;
         if (dissolve > 0.) col = mix(col,atmosphere(-v),dissolve);
@@ -178,20 +177,29 @@ export function makeStones(paint: Paint) {
       }
     `,
   })
-  // Batch by world sector so the rear and distant ruins can be culled cheaply.
+}
+
+// Batch by world sector so the rear and distant ruins can be culled cheaply.
+export function stoneSectors(slabs: Slab[]) {
   const sectors = new Map<number, Batch>()
   for (const slab of slabs) {
     const id = Math.floor(slab.z / 300) * 100 + Math.floor(slab.x / 380)
     if (!sectors.has(id)) sectors.set(id, {pos: [], uv: [], detail: []})
     append(sectors.get(id)!, slab)
   }
-  for (const b of sectors.values()) {
+  return [...sectors.values()].map(b => {
     const geo = new T.BufferGeometry()
     geo.setAttribute('position', new T.Float32BufferAttribute(b.pos,3))
     geo.setAttribute('uv', new T.Float32BufferAttribute(b.uv,2))
     geo.setAttribute('detail', new T.Float32BufferAttribute(b.detail,2))
     geo.computeVertexNormals()
-    group.add(new T.Mesh(geo,material))
-  }
+    return geo
+  })
+}
+
+// The strait is the default chart, so makeStones(paint) keeps working.
+export function makeStones(paint: Paint, slabs: Slab[] = tide, material = stoneMaterial(paint)) {
+  const group = new T.Group()
+  for (const geo of stoneSectors(slabs)) group.add(new T.Mesh(geo, material))
   return group
 }

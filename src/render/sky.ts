@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Paint } from './maps.ts'
+import { palette } from './atmosphere.ts'
 
 // Integrate a stratified noise field once, across a full 360° arc. The
 // channels store optical depth, light near the cloud base and high haze.
@@ -66,10 +67,11 @@ export function cloudField(renderer: T.WebGLRenderer, field: T.Texture) {
   renderer.setRenderTarget(null)
   geometry.dispose()
   material.dispose()
-  return target.texture
+  return target
 }
 
 export const atmosphere = `
+  ${palette}
   uniform sampler2D noiseMap, clouds;
   uniform vec3 sunDir;
   uniform float clock;
@@ -85,6 +87,24 @@ export const atmosphere = `
     return n;
   }
 
+  // Three folded curtains on a high virtual layer, ahead of the start line.
+  // The ridges are drawn afterwards, so the aurora stays behind the skyline.
+  vec3 aurora(vec2 d, float h) {
+    if (h < .01) return vec3(0.);
+    vec2 q = d/(h+.16);
+    vec3 sum = vec3(0.);
+    for (int i=0; i<3; ++i) {
+      float k = float(i);
+      vec2 p = mat2(.8,-.6,.6,.8)*q*(1.+.18*k);
+      float fold = -p.y+.55*sin(p.x*.9+k*2.3+clock*.021)
+                 + 2.2*noise(vec2(p.x*.045+k*.31,clock*.0009));
+      float band = exp(-abs(fold-1.15-.8*k)*(4.+1.5*k));
+      float rays = .55+.9*textureLod(noiseMap,vec2(p.x*.23+k*.17,.31*k-clock*.002),0.).g;
+      sum += mix(vec3(.06,1.,.46),vec3(.22,.48,1.),.28*k+.35*h)*band*rays;
+    }
+    return sum*smoothstep(.02,.16,h)*(1.-smoothstep(.6,1.,h))*.6;
+  }
+
   vec3 atmosphere(vec3 v) {
     vec2 d = normalize(v.xz);
     float h = v.y/max(.36,length(v.xz));
@@ -94,25 +114,40 @@ export const atmosphere = `
     float r = length(v-sunDir);
     float hot = exp(-2.87*r*r);
 
-    vec3 clearSky = mix(vec3(1.,.537,.496),vec3(.482,.338,.541),smoothstep(.032,.84,h));
-    clearSky = mix(clearSky,vec3(.995,.429,.397),hot*.86);
-    clearSky += vec3(.092,.061,.022)*hot*exp(-4.3*r);
+    vec3 clearSky = mix(SKY_LOW,SKY_HIGH,smoothstep(.032,.84,h));
+    clearSky = mix(clearSky,SKY_HOT,hot*.86);
+    clearSky += vec3(.092,.061,.022)*GLOW*hot*exp(-4.3*r);
     float cirrus = smoothstep(.267,.78,bank.b);
-    clearSky = mix(clearSky,vec3(.856,.365,.394),cirrus*(.23+.16*hot));
-    clearSky += vec3(.12,.063,.029)*pow(1.-cirrus,3.)*hot;
-    vec3 cloudShade = mix(vec3(.423,.272,.418),vec3(.763,.312,.362),hot);
+    clearSky = mix(clearSky,CIRRUS,cirrus*(.23+.16*hot));
+    clearSky += vec3(.12,.063,.029)*GLOW*pow(1.-cirrus,3.)*hot;
+    vec3 cloudShade = mix(CLOUD_DARK,CLOUD_LIT,hot);
     vec3 color = mix(clearSky,cloudShade,bank.r*.53);
-    color += vec3(.348,.177,.063)*bank.g*(.45+.73*hot);
+    color += SILVER*bank.g*(.45+.73*hot);
     float streak = smoothstep(.19,.674,bank.a);
     color = mix(color,cloudShade+vec3(.021,.017,.024),streak*.24);
-    color += vec3(.128,.057,.003)*bank.a*hot*(1.-streak*.6);
-    color += vec3(.19,.102,.016)*exp(-15.9*max(0.,r-.128));
+    color += vec3(.128,.057,.003)*GLOW*bank.a*hot*(1.-streak*.6);
+    float radius = .134 - .067*mood.z - .042*mood.x;
+    color += vec3(.19,.102,.016)*GLOW*exp(-15.9*max(0.,r-radius+.006));
+    if (mood.x > 0.) {
+      // Project onto a disc above the horizon. No seam when looking back.
+      vec2 skyPos = d*(226./(1.+max(0.,h)));
+      vec4 seeds = textureLod(noiseMap,(floor(skyPos)+.5)/512.,0.);
+      float stars = smoothstep(.977,.999,seeds.b)*smoothstep(.045,.31,h);
+      vec2 delta = fract(skyPos)-.5-(seeds.ag-.5)*.51;
+      stars *= exp(-dot(delta,delta)*56.)*.85;
+      color += mood.x*(aurora(d,h)+vec3(.81,.925,1.)*stars)*(1.-.74*bank.r);
+    }
 
     // Thin strata remain visible over the face of the sun.
-    float disk = 1.-smoothstep(.134,.1356,r);
-    vec3 sunlight = mix(vec3(1.,.589,.397),vec3(1.,.879,.673),smoothstep(.044,.329,h));
-    sunlight += .022*bank.b+.015*bank.a+.109*exp(-abs(r-.1345)*570.);
-    sunlight -= vec3(.03,.113,.063)*bank.r+vec3(.048,.092,.032)*streak;
+    float disk = 1.-smoothstep(radius,radius+.0016,r);
+    vec3 sunlight = mix(SUN_RIM,SUN_CORE,smoothstep(.044,.329,h));
+    sunlight += .022*bank.b+.015*bank.a+.109*exp(-abs(r-(radius+.0005))*570.);
+    sunlight -= (vec3(.03,.113,.063)*bank.r+vec3(.048,.092,.032)*streak)*(1.-.94*mood.z);
+    if (mood.x > 0. && disk > 0.) {
+      vec2 moon = (v.xy-sunDir.xy)*1.84;
+      float maria = smoothstep(.25,.645,noise(moon+.384)+.5+.21*noise(3.*moon));
+      sunlight -= vec3(.13,.1,.036)*maria;
+    }
     color = mix(color,sunlight,disk);
 
     float left = smoothstep(.183,.736,-d.x), right = smoothstep(.405,.906,d.x);
@@ -122,15 +157,15 @@ export const atmosphere = `
     float midH = .042+.091*left+.081*right+.074*rear+ridge(d,2.)*.91;
     float nearH = .018+.043*left+.049*right+.032*rear+ridge(d,3.)*.52;
     float warmth = smoothstep(.245,.99,hot);
-    vec3 rock = mix(vec3(.509,.344,.438),vec3(.952,.483,.44),warmth);
+    vec3 rock = mix(ROCK_COOL,ROCK_WARM,warmth);
     vec2 face = d*2.15+h*vec2(-1.41,.671);
     vec4 rockGrain = textureLod(noiseMap,face,.91);
     float terrace = (rockGrain.r-.5)*.045+(rockGrain.g-.5)*.027;
     color = mix(color,rock+.032+terrace,.79*(1.-smoothstep(farH-.0012,farH+.0012,h)));
     color = mix(color,rock-vec3(.059,.033,.004)-terrace,.784*(1.-smoothstep(midH-.001,midH+.001,h)));
-    color = mix(color,mix(vec3(.391,.292,.384),vec3(.758,.376,.409),warmth)+terrace,
+    color = mix(color,mix(NEAR_COOL,NEAR_WARM,warmth)+terrace,
                 .904*(1.-smoothstep(nearH-.001,nearH+.001,h)));
-    vec3 mist = mix(vec3(.787,.458,.512),vec3(1.,.593,.487),hot);
+    vec3 mist = mix(HAZE,HAZE_HOT,hot);
     return mix(color,mist,.81*exp(-max(h,0.)*29.));
   }
 `

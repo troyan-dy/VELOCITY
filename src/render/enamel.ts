@@ -93,6 +93,8 @@ export function hullMaterial(paint: Paint) {
           float slit = smoothstep(.27,.44,abs(fract(local.y*39.)-.5));
           col = .64*coat.rgb + reflected*.255+slit*vec3(.184,.164,.121);
         }
+        // Self-lit inset lamps keep their colour under a thin clear lens.
+        if(family==6) col = coat.rgb*(.9+.2*grain.g) + reflected*.05 + highlight*.3;
         // Occlusion inside the seams and in the two intake shoulders.
         float ridge = abs(local.x);
         float intake = (1.-smoothstep(.041,.33,local.y))*(1.-smoothstep(.0,.28,abs(ridge-.321)));

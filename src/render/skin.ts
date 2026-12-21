@@ -18,6 +18,22 @@ export const tungsten: Coat = [.173,.174,.196,.39,2]
 export const glass: Coat = [.018,.062,.093,.092,3]
 export const brakeLight: Coat = [.7,.089,.025,.27,4]
 export const mesh: Coat = [.18,.17,.18,.591,5]
+// Стриж livery: pearl, electric teal and midnight.
+export const pearl: Coat = [.902,.925,.937,.27,0]
+export const teal: Coat = [.004,.58,.62,.3,0]
+export const lagoon: Coat = [.004,.25,.3,.33,0]
+export const electric: Coat = [.02,.78,.8,.28,0]
+export const midnight: Coat = [.02,.034,.085,.34,0]
+export const abyss: Coat = [.012,.06,.09,.44,0]
+// Титан livery: near-black gunmetal and amber.
+export const gunmetal: Coat = [.07,.075,.086,.24,0]
+export const amber: Coat = [.93,.55,.03,.3,0]
+export const bronze: Coat = [.4,.19,.02,.34,0]
+export const umber: Coat = [.15,.065,.014,.44,0]
+export const saffron: Coat = [.99,.7,.07,.28,0]
+// Self-lit inset lamps, material family 6.
+export const tealLamp: Coat = [.16,.95,1,.2,6]
+export const amberLamp: Coat = [1,.6,.1,.2,6]
 
 export function between(a: Vec,b: Vec,t: number): Vec {
   return [mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)]

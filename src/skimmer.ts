@@ -1,9 +1,20 @@
 import { angle, clamp, damp, mix, smooth } from './course.ts'
+import { gliders } from './gliders.ts'
+import type { Glider } from './gliders.ts'
 
 export const step = 1 / 120
-export const cruise = 318 / 3.6
-export const topSpeed = 478 / 3.6
+// Speed limits of the default glider, Vector.
+export const cruise = gliders[0].cruise
+export const topSpeed = gliders[0].topSpeed
 export const approachSpeed = 166 / 3.6
+// Sea-level air density, kg/m³.
+const air = 1.225
+
+// Rotor pitch speed at which thrust balances the drag of the given area at
+// a steady speed. Above its pitch speed a rotor windmills and brakes the hull.
+function pitchSpeed(glider: Glider, speed: number, area: number) {
+  return speed + .5*air*area*speed*speed/glider.rotor
+}
 
 export interface Input { axis: number; boost: boolean; brake?: boolean }
 export interface Pose {
@@ -39,6 +50,7 @@ export function swell(x: number, z: number, t: number) {
 // passed into the integrator. Yaw is the attitude of the hull and course is
 // the direction of actual travel. Their difference is the transient sideslip.
 export class Skimmer {
+  readonly glider: Glider
   x = 0
   z = 0
   height = 1.03
@@ -65,6 +77,10 @@ export class Skimmer {
   private held = 0
   private rollSpeed = 0
   private vertical = 0
+
+  constructor(glider: Glider = gliders[0]) {
+    this.glider = glider
+  }
 
   get slip() { return angle(this.yaw-this.course) }
   get lateral() { return Math.sin(this.slip)*this.speed }
@@ -109,32 +125,57 @@ export class Skimmer {
     const axis = clamp(input.axis,-1,1)
     this.held = axis && this.steering === axis ? this.held+dt : 0
     this.steering = axis
-    // At boost a tap still changes the heading by about the same amount.
-    // Sustained input gets extra authority to keep the turning radius usable.
+    // A brief tap changes heading by about the same amount under boost.
     const tap = .345 - this.boost*.068
     const lock = mix(tap,1,smooth((this.held-.075)/(.285+this.boost*.043)))
-    const authority = (1.32 + this.boost*.279 + this.brake*.29) * mix(.65,1,clamp(this.speed/31))
-    const desired = axis * lock * authority
-    const response = this.rate*axis<0 ? 18 : (!axis ? 14.3 : 12.35) + this.boost*1.53
+    const g = this.glider
+    const authority = (1.32 + this.boost*.279 + this.brake*.29) * mix(.65,1,clamp(this.speed/31)) * g.turn
+    // At higher speed, hold back the rudder before the keel saturates.
+    // a = v·ω, so the minimum radius rises with v². Small taps retain
+    // their authority. Braking buys a tighter turn without steering assists.
+    const v = Math.max(this.speed,1)
+    const limitYaw = g.sideForce/(g.mass*v)
+    const desired = axis * Math.min(lock*authority,.98*limitYaw)
+    // Yaw inertia: a heavier hull answers the same key press more slowly.
+    const response = (this.rate*axis<0 ? 18 : (!axis ? 14.3 : 12.35) + this.boost*1.53) * g.agility
     this.rate = damp(this.rate,desired,response,dt)
     this.yaw += this.rate*dt
 
-    // Momentum initially carries the ship along its previous heading. When
-    // the pilot lets go, the hull holds its heading and the drift washes out.
-    const grip = 6.3 + this.brake*1.84 + this.boost*3.153
+    // Forces in newtons. Rotor thrust acts along the hull and falls linearly
+    // towards the pitch speed set by cruise, boost or brake. The pitch speeds
+    // balance drag exactly at cruise, top and approach speed, so the glider
+    // settles there by itself. Nothing steers it towards a target.
+    const area = g.dragArea*(1+g.airbrake*this.brake)
+    const drive = mix(pitchSpeed(g,g.cruise,g.dragArea),pitchSpeed(g,g.topSpeed,g.dragArea),this.boost)
+    const setting = mix(drive,pitchSpeed(g,approachSpeed,g.dragArea*(1+g.airbrake)),this.brake)
+    const thrust = g.rotor*(setting-this.speed)
+    const drag = .5*air*area*this.speed*this.speed
+
+    // Momentum carries the ship along its previous course. The keel bends the
+    // velocity towards the hull, but only up to the lateral load it can hold.
+    // Beyond that the hull slides. When the pilot lets go, the hull holds its
+    // heading and the drift washes out.
+    const slip = this.slip
+    const grip = g.keel/g.mass*(1 + this.brake*.292)
+    const limit = limitYaw*dt
+    const keel = clamp(slip*(1-Math.exp(-grip*dt)),-limit,limit)
+    const turn = clamp(keel + thrust*Math.sin(slip)/(g.mass*v)*dt,-limit,limit)
     const lastDirection = this.course
-    this.course += this.slip*(1-Math.exp(-grip*dt))
+    this.course += slip>0 ? clamp(turn,0,slip) : clamp(turn,slip,0)
+    // The keel force leans back by the slip angle and drags the hull.
+    const scrub = g.scrub*Math.abs(keel*v/dt*Math.sin(slip))
     const loaded = Math.min(1,Math.abs(this.slip)*4.7)
-    const target = braking ? approachSpeed : (burn ? topSpeed : cruise)*(1-.061*loaded*loaded)
     const previousSpeed = this.speed
-    this.speed += clamp(target-this.speed,-(braking ? 93 : 38)*dt,(burn ? 65 : 42)*dt)
+    this.speed = Math.max(0,this.speed+((thrust*Math.cos(slip)-drag)/g.mass-scrub)*dt)
     const distance = this.speed*dt, direction = (lastDirection+this.course)*.5
     this.x += Math.sin(direction)*distance
     this.z -= Math.cos(direction)*distance
     this.travel += distance
     this.time += dt
 
-    const roll = clamp(.31*this.rate+.69*this.slip,-.536,.536)
+    // Anticipate the turn with the rudder and lean into the measured load.
+    const sideAccel = (this.course-lastDirection)*v/dt
+    const roll = clamp(.16*this.rate+.0039*sideAccel+.26*this.slip,-.536,.536)
     this.rollSpeed += ((roll-this.bank)*195 - this.rollSpeed*21.2)*dt
     this.bank += this.rollSpeed*dt
     const b = Math.abs(this.bank)
@@ -143,9 +184,9 @@ export class Skimmer {
     const aft = swell(this.x-forwardX*2,this.z-forwardZ*2,this.time)
     const climb = (this.speed-previousSpeed)/dt
     const throttle = braking ? .08 : burn ? 1 :
-      clamp(.52+.128*this.speed/cruise+climb*.0057+.039*loaded,.15,.86)
+      clamp(.52+.128*this.speed/g.cruise+climb*.0057+.039*loaded,.15,.86)
     this.power = damp(this.power,throttle,braking ? 12 : 7.1,dt)
-    this.rpm = damp(this.rpm,.2+.43*this.speed/topSpeed+.37*this.power,3.8,dt)
+    this.rpm = damp(this.rpm,.2+.43*this.speed/g.topSpeed+.37*this.power,3.8,dt)
     const spin = this.rpm-.21
     this.rotorPhase += dt*(2.81+18*spin**2+152*spin**4)
     this.pitch = damp(this.pitch,(front-aft)*.122+climb*.00058+this.boost*.014,9.1,dt)

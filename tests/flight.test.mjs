@@ -47,15 +47,17 @@ test('port and starboard are symmetric. A tap changes heading after release', ()
   }
 })
 
-test('braking overrides boost. Releasing it restores cruise speed', () => {
+test('braking overrides boost and arrests at approach speed. Releasing it restores cruise speed', () => {
   const f = fly(flight(),2.3,0,true)
-  close(f.speed,topSpeed)
-  const charge = f.energy
+  assert.ok(f.speed>cruise+20 && f.speed<topSpeed)
+  const charge = f.energy, fast = f.speed
   fly(f,1.3,0,true,true)
-  close(f.speed,approachSpeed)
+  assert.ok(f.speed<fast-45 && f.speed>approachSpeed)
+  fly(f,5,0,true,true)
+  close(f.speed,approachSpeed,.3)
   close(f.energy,charge)
-  fly(f,1.2)
-  close(f.speed,cruise)
+  fly(f,7)
+  close(f.speed,cruise,.3)
 })
 
 for (const boost of [false,true]) test('human-scale key pulses complete all gates '+(boost?'at full power':'at cruise'), () => {
@@ -156,13 +158,13 @@ test('crossing the extension of a gate far out at sea does not advance the race'
 test('a glancing strike sheds speed but retains position and deflects once', () => {
   const f=fly(flight(),1)
   fly(f,.35,-1)
-  const before=fly(f,2.65).pose
-  assert.ok(before.x< -45 && before.yaw<0)
-  fly(f,.05)
+  const before=fly(f,2.85).pose
+  assert.ok(before.x< -45 && before.yaw<0 && !f.hits)
+  fly(f,step)
   assert.equal(f.hits,1)
   assert.equal(f.notice,'graze')
   assert.ok(f.strike.impulse<.35)
-  assert.ok(Math.hypot(f.x-before.x,f.z-before.z)<5.5)
+  assert.ok(Math.hypot(f.x-before.x,f.z-before.z)<2)
   assert.ok(f.course>0 && f.course<.24 && f.speed>55 && f.speed<80)
   fly(f,.8)
   assert.equal(f.hits,1)

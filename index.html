@@ -15,6 +15,7 @@
       <div id="cue"></div>
       <div id="arrow" hidden><span></span><small></small></div>
       <div id="recover" hidden><kbd>Пробел</kbd> Вернуться на трассу</div>
+      <div id="minimap"></div>
       <div id="dial">
         <svg id="speed" viewBox="0 0 103 44" role="img"></svg>
         <div id="charge" role="meter" aria-label="Запас ускорения" aria-valuemin="0" aria-valuemax="100">
@@ -38,12 +39,43 @@
             <path d="M528 0H551L570 30 589 0H612L580 48V76H559V48Z"/>
           </g>
         </svg>
+        <div id="menu" hidden>
+          <div class="picker" id="glider-picker" role="group" aria-labelledby="glider-label">
+            <div class="picker-head">
+              <span id="glider-label">Глайдер</span>
+              <span class="pips" id="glider-pips" role="img"></span>
+              <span class="keys" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd></span>
+            </div>
+            <div class="picker-main">
+              <button type="button" class="step" id="glider-prev" aria-keyshortcuts="ArrowLeft A" aria-label="Предыдущий глайдер"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M7.5 2 2 8l5.5 6"/></svg></button>
+              <div class="picker-body" aria-live="polite"><strong id="glider-name"></strong><span id="glider-trait"></span></div>
+              <button type="button" class="step" id="glider-next" aria-keyshortcuts="ArrowRight D" aria-label="Следующий глайдер"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 8 8l-5.5 6"/></svg></button>
+            </div>
+            <dl class="stats" id="glider-stats"></dl>
+          </div>
+          <div class="picker" id="track-picker" role="group" aria-labelledby="track-label">
+            <div class="picker-head">
+              <span id="track-label">Трасса</span>
+              <span class="pips" id="track-pips" role="img"></span>
+              <span class="keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd></span>
+            </div>
+            <div class="picker-main">
+              <button type="button" class="step" id="track-prev" aria-keyshortcuts="ArrowUp W" aria-label="Предыдущая трасса"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M7.5 2 2 8l5.5 6"/></svg></button>
+              <div class="picker-body" aria-live="polite"><strong id="track-name"></strong><span id="track-trait"></span></div>
+              <button type="button" class="step" id="track-next" aria-keyshortcuts="ArrowDown S" aria-label="Следующая трасса"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2.5 2 8 8l-5.5 6"/></svg></button>
+            </div>
+            <div class="picker-foot">
+              <dl class="stats" id="track-stats"></dl>
+              <div id="route-preview"></div>
+            </div>
+          </div>
+        </div>
         <div id="times" hidden></div>
         <div id="controls">
-          <div><div><kbd>A</kbd><kbd>D</kbd> <span>или</span> <kbd>←</kbd><kbd>→</kbd></div> Поворот</div>
-          <div><div><kbd>Shift</kbd></div> Ускорение</div>
-          <div><div><kbd>S</kbd> <span>или</span> <kbd>↓</kbd></div> Тормоз</div>
-          <div><div><kbd>Пробел</kbd></div> Вернуться на трассу</div>
+          <div><div><kbd>A</kbd><kbd>D</kbd> <span class="alt">или</span> <kbd class="alt">←</kbd><kbd class="alt">→</kbd></div> Поворот</div>
+          <div><div><kbd>Shift</kbd></div> Форсаж</div>
+          <div><div><kbd>S</kbd> <span class="alt">или</span> <kbd class="alt">↓</kbd></div> Тормоз</div>
+          <div><div><kbd>Пробел</kbd></div><div>Возврат<span class="alt">на трассу</span></div></div>
           <p>Отпусти клавишу поворота, чтобы держать курс.<br>Центр арки заряжает ускорение. Пропуск даёт штраф 2 с.</p>
         </div>
         <div id="result" hidden>
@@ -52,9 +84,13 @@
           <div id="performance"></div>
           <div id="record"></div>
         </div>
-        <button id="primary" type="button">Старт</button>
+        <div class="actions">
+          <button id="primary" type="button" aria-keyshortcuts="Enter Space">Старт</button>
+          <button id="hangar" type="button" hidden aria-keyshortcuts="H Backspace">К выбору <kbd>H</kbd></button>
+        </div>
         <div id="hints"><span id="escapeHint"><kbd>Esc</kbd><span>Пауза</span></span> <span id="restartHint"><kbd>R</kbd> Заново</span>
           <button type="button" id="sound"><kbd>M</kbd> <span>Звук включён</span></button>
+          <button type="button" id="help" hidden aria-expanded="false" aria-controls="controls">Как играть</button>
         </div>
       </section>
     </div>

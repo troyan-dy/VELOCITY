@@ -3,6 +3,7 @@ import test from 'node:test'
 import { courses } from '../src/course.ts'
 import { gliders } from '../src/gliders.ts'
 import { createPreferences } from '../src/preferences.ts'
+import { cycle, gliderStats, kilometres, menuMove, trackStats } from '../src/menu.ts'
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial))
@@ -288,4 +289,32 @@ test('preserves legacy v1.0 keys and writes only velocity.v1.1.* keys', () => {
     if (key === 'velocity.tide.best.free' || key === 'velocity.mute') continue
     assert.ok(key.startsWith('velocity.v1.1.'), `unexpected key: ${key}`)
   }
+})
+
+test('cycle wraps both ways and recovers from unknown ids', () => {
+  assert.equal(cycle(gliders, gliders[0], -1), gliders.at(-1))
+  assert.equal(cycle(gliders, gliders.at(-1), 1), gliders[0])
+  assert.equal(cycle(courses, { id: 'missing' }, 1), courses[1 % courses.length])
+})
+
+test('menu keys follow physical codes and ignore others', () => {
+  assert.deepEqual(menuMove('ArrowLeft'), { kind: 'glider', step: -1 })
+  assert.deepEqual(menuMove('KeyD'), { kind: 'glider', step: 1 })
+  assert.deepEqual(menuMove('ArrowUp'), { kind: 'track', step: -1 })
+  assert.deepEqual(menuMove('KeyS'), { kind: 'track', step: 1 })
+  for (const code of ['Enter', 'Space', 'KeyR', 'constructor']) assert.equal(menuMove(code), undefined)
+})
+
+test('glider stats are meaningful and bounded', () => {
+  const [vector, swift, titan] = ['vector', 'swift', 'titan'].map(id => gliders.find(g => g.id === id))
+  assert.deepEqual(gliderStats(vector).map(s => s.value), ['478 км/ч', '480 кг', '1,12 с'])
+  assert.equal(gliderStats(swift)[2].value, '0,95 с')
+  assert.equal(gliderStats(titan)[2].value, '1,32 с')
+  for (const g of gliders) for (const s of gliderStats(g)) assert.ok(s.level > 0 && s.level <= 1)
+})
+
+test('track stats show Russian kilometres and gate count', () => {
+  assert.equal(kilometres(6430), '6,43 км')
+  assert.deepEqual(trackStats(courses[0]).map(s => s.value), ['6,43 км', '36'])
+  for (const c of courses) for (const s of trackStats(c)) assert.ok(s.level > 0 && s.level <= 1)
 })

@@ -301,6 +301,6 @@ export class World {
     this.engines.update(f)
     this.wake.update(f,flight.history,pixels,this.quality)
     this.ocean.reflect(this.renderer,this.scene,camera,this.ship,f.course)
-    this.lens.render(this.renderer,this.scene,camera,f,this.ship)
+    this.lens.render(this.renderer,this.scene,camera,f,this.ship,flight)
   }
 }

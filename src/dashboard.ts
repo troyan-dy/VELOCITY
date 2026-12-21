@@ -5,7 +5,7 @@ import type { RecordResult } from './preferences.ts'
 
 export const $ = <E extends Element = HTMLElement>(q: string) => document.querySelector<E>(q)!
 const panel = $('#panel'), hud = $('#hud'), cue = $('#cue')
-const speed = $<SVGElement>('#speed'), flash = $('#flash')
+const speed = $<SVGElement>('#speed')
 const bar = $('#charge div'), arrow = $('#arrow')
 const digits = ['abcdef','bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg','abcdfg']
 const paths = [
@@ -63,7 +63,6 @@ export function screens(f: Flight, view: Standing) {
   $('#times').textContent = paused ?
     formatTime(f.total)+'   ·   Ворота '+(f.next-f.misses)+' из '+total+(best ? '\n'+best : '') :
     best || 'Рекорда пока нет'
-  flash.style.opacity = '0'
   $('#menu').hidden = !ready
   $('#help').hidden = !ready
   $('#hangar').hidden = !paused && !finished
@@ -114,20 +113,14 @@ export function dashboard(f: Flight) {
   const age = f.time-f.noticeAt
   const message = {center:'Точно',miss:'Пропуск  +2 с',impact:'Удар',graze:'Касание',return:'Возврат',gate:'',finish:''}
   const positive = f.notice === 'center'
-  const warning = f.notice === 'miss' || f.notice === 'impact' || f.notice === 'graze'
   const gate = gates[f.next]
   const dx = gate.x-f.x, dz = gate.z-f.z
   const distance = Math.hypot(dx,dz)
   const final = f.next === gates.length-1 && distance < 180
   cue.textContent = final ? 'Финиш' : f.notice && age < 1 ? message[f.notice] : ''
   cue.style.opacity = final ? '1' : String(clamp(((positive ? .57 : .98)-age)*4.3))
-  const accent = warning ? '#ff724b' : positive ? '#68eafa' : '#ffae4e'
   cue.style.color = positive && !final ? '#b7fbff' : '#fff6db'
   const returning = f.notice === 'impact' || f.notice === 'return'
-  flash.style.background = returning ? (warning ? '#ffb17c' : '#b5ebf8') :
-    'radial-gradient(ellipse, transparent 34%, '+accent+' 113%)'
-  flash.style.opacity = String(returning ? clamp(1.05-Math.abs(age-.19)*5.35) :
-    clamp(1-age/.31) * (warning ? .63 : .43))
 
   const relative = angle(bearing(dx,dz)-f.camYaw-f.camLead)
   const far = Math.abs(f.side)>94 || distance>306 || Math.abs(relative)>1.9

@@ -14,7 +14,7 @@
 :root { font-family: 'Segoe UI', sans-serif; color: #fffaf4; background: #0e2228; }
 * { box-sizing: border-box; }
 body { margin: 0; overflow: hidden; user-select: none; }
-main, canvas, #hud, #flash, #panel, #loading { position: absolute; inset: 0; width: 100%; height: 100%; }
+main, canvas, #hud, #panel, #loading { position: absolute; inset: 0; width: 100%; height: 100%; }
 [hidden] { display: none !important; }
 #loading { display: grid; place-items:center; font: italic 700 5vw Exo,sans-serif; text-align:center; background:#0e2228; }
 #panel {
@@ -83,12 +83,10 @@ button { color:inherit; border:0; background:none; cursor:pointer; padding:0; fo
 #arrow { top:38%; font-size:6.5vh; line-height:1; letter-spacing:0; color:#fff9de; }
 #arrow small { display:block; font-size:.26em; letter-spacing:.03em; margin-top:.4em; text-transform:none; }
 #recover { position:absolute; left:50%; top:21%; transform:translateX(-50%); font-size:max(15px,1.9vh); font-weight:600; text-shadow:0 1px 2px #041020, 0 2px 10px #041020b3; }
-#recover kbd { background:#04151b66; }
+#recover kbd { background:#04151b66; margin-right:.4em; }
 /* The bright lagoon sky needs a dark edge on the white speed digits. */
 #hud[data-track="lagoon"] #speed { stroke:#062029; stroke-opacity:.6; stroke-width:1.4px; paint-order:stroke; }
-#recover kbd { margin-right:.4em; }
-#flash, #hud { pointer-events:none; }
-#flash { opacity:0; }
+#hud { pointer-events:none; }
 @media (max-height:620px) {
   section { font-size: 2.28vh; }
   #controls p { margin:1em 0; }

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { clamp } from '../course.ts'
+import type { Cue, Flight } from '../flight.ts'
 import type { AirframeState } from '../skimmer.ts'
 import { mount } from './nozzle.ts'
 import type { Paint } from './maps.ts'
@@ -48,8 +49,8 @@ const diffuse = `
 
 const present = `
   uniform sampler2D frameMap, glow, noiseMap;
-  uniform float shutter, clock, aspect;
-  uniform vec4 port, starboard;
+  uniform float shutter, clock, aspect, flashFlat;
+  uniform vec4 port, starboard, flash;
   uniform vec2 power;
   uniform vec2 vanishing;
   uniform vec3 heightRay;
@@ -108,9 +109,67 @@ const present = `
     color *= 1.-vignette*vec3(.071,.058,.039);
     float grain = fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))))-.5;
     color += .0048*grain;
+    // Blend in display space before the separate HUD. The ellipse reaches
+    // radius one at all four corners, independent of the window aspect.
+    if (flash.a > 0.) {
+      float cover = flash.a;
+      if (flashFlat < .5) {
+        float edge = length(uv0-.5)*sqrt(2.);
+        cover *= clamp((edge-.34)/(1.13-.34),0.,1.);
+      }
+      color = mix(clamp(color,0.,1.),flash.rgb,cover);
+    }
     gl_FragColor = vec4(color,1.);
   }
 `
+
+type CueState = Pick<Flight, 'phase' | 'time' | 'notice' | 'noticeAt'>
+
+export interface CueFlash {
+  r: number
+  g: number
+  b: number
+  alpha: number
+  flat: boolean
+}
+
+// Display RGB colors matching the original DOM cue flashes.
+const cueColors: Record<Exclude<Cue, 'finish'>, readonly [number, number, number]> = {
+  gate: [0xff/255, 0xae/255, 0x4e/255],
+  center: [0x68/255, 0xea/255, 0xfa/255],
+  miss: [0xff/255, 0x72/255, 0x4b/255],
+  graze: [0xff/255, 0x72/255, 0x4b/255],
+  impact: [0xff/255, 0xb1/255, 0x7c/255],
+  return: [0xb5/255, 0xeb/255, 0xf8/255],
+}
+
+export function cueFlash(
+  state: CueState,
+  out: CueFlash = {r: 0, g: 0, b: 0, alpha: 0, flat: false},
+): CueFlash {
+  out.r = 0
+  out.g = 0
+  out.b = 0
+  out.alpha = 0
+  out.flat = false
+  if (state.phase !== 'flying' || !state.notice || state.notice === 'finish') return out
+  const age = state.time - state.noticeAt
+  if (age < 0) return out
+  const flat = state.notice === 'impact' || state.notice === 'return'
+  if (!flat && state.time >= state.noticeAt + .31) return out
+  const warning = state.notice === 'miss' || state.notice === 'graze'
+  const alpha = flat
+    ? clamp(1.05 - Math.abs(age - .19) * 5.35)
+    : clamp(1 - age / .31) * (warning ? .63 : .43)
+  if (alpha <= 0) return out
+  const color = cueColors[state.notice]
+  out.r = color[0]
+  out.g = color[1]
+  out.b = color[2]
+  out.alpha = alpha
+  out.flat = flat
+  return out
+}
 
 // Small bloom passes operate at a third of the screen resolution. The final
 // water shutter projects the actual travel vector, including a sideways skid.
@@ -131,6 +190,9 @@ export class Lens {
   private power = new T.Vector2()
   private aspect = {value:2}
   private shutter = {value:0}
+  private flash = new T.Vector4()
+  private flashFlat = {value:0}
+  private cue: CueFlash = {r:0,g:0,b:0,alpha:0,flat:false}
   private bright = screenPass({frameMap:{value:this.frame.texture}},extract)
   private blurX = screenPass({source:{value:this.luminance.texture},direction:{value:this.dx}},diffuse)
   private blurY = screenPass({source:{value:this.horizontal.texture},direction:{value:this.dy}},diffuse)
@@ -145,6 +207,7 @@ export class Lens {
       vanishing:{value:this.vanishing},heightRay:{value:this.heightRay},shutter:this.shutter,
       port:{value:this.jetAxis[0]}, starboard:{value:this.jetAxis[1]},power:{value:this.power},
       aspect:this.aspect,noiseMap:paint.noiseMap,clock:paint.clock,
+      flash:{value:this.flash},flashFlat:this.flashFlat,
     },present)
     const geometry = new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
@@ -173,7 +236,7 @@ export class Lens {
     this.dy.set(0,1/h)
   }
 
-  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,f:AirframeState,ship:T.Object3D) {
+  render(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,f:AirframeState,ship:T.Object3D,cue:CueState) {
     renderer.setRenderTarget(this.frame)
     renderer.render(scene,camera)
     this.draws = renderer.info.render.calls
@@ -185,6 +248,9 @@ export class Lens {
     this.shutter.value = f.speed*(.0039+.00146*f.boost)/camera.position.y
     this.power.set(f.left,f.right)
     this.aspect.value=camera.aspect
+    const overlay = cueFlash(cue,this.cue)
+    this.flash.set(overlay.r,overlay.g,overlay.b,overlay.alpha)
+    this.flashFlat.value = overlay.flat ? 1 : 0
     for(let i=0;i<2;++i) {
       const flank = i*2-1, axis=this.jetAxis[i]
       const direction = flank*.015+clamp(f.slip*4,-1,1)*.116
